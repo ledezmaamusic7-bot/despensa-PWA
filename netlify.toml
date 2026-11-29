@@ -1,9 +1,29 @@
 [build]
-  publish = "public"
+  publish = "."
   functions = "netlify/functions"
 
-# El service worker nunca debe quedarse en la caché del navegador/CDN,
-# así los cambios de versión se detectan de inmediato.
+# Los archivos están en la raíz del repositorio:
+# estas reglas hacen que /css/, /js/, /icons/ y /data/ los encuentren.
+[[redirects]]
+  from = "/css/*"
+  to = "/:splat"
+  status = 200
+
+[[redirects]]
+  from = "/js/*"
+  to = "/:splat"
+  status = 200
+
+[[redirects]]
+  from = "/icons/*"
+  to = "/:splat"
+  status = 200
+
+[[redirects]]
+  from = "/data/*"
+  to = "/:splat"
+  status = 200
+
 [[headers]]
   for = "/sw.js"
   [headers.values]
@@ -17,13 +37,7 @@
     Cache-Control = "no-cache"
 
 [[headers]]
-  for = "/data/*"
-  [headers.values]
-    Cache-Control = "no-cache"
-
-[[headers]]
   for = "/*"
   [headers.values]
     Permissions-Policy = "camera=(self)"
     X-Content-Type-Options = "nosniff"
-    Referrer-Policy = "strict-origin-when-cross-origin"
