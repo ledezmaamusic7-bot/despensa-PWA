@@ -4,12 +4,11 @@
  *
  * Fuentes de datos:
  *   GET  /data/gastos.json  → datos iniciales (archivo JSON estático del sitio)
- *   GET  /api/sync          → gastos guardados en la nube (Netlify Function)
- *   POST /api/sync          → sube los gastos pendientes y devuelve la lista completa
+ *   GET  /api/sync          → gastos del usuario guardados en la nube (requiere sesión)
+ *   POST /api/sync          → sube los gastos pendientes y devuelve la lista completa del usuario
  *
  * Regla de fusión: gana la versión con el `actualizado` más reciente,
- * pero nunca se pisa un cambio local que todavía está pendiente de subir
- * si es más nuevo que el remoto.
+ * pero nunca se pisa un cambio local pendiente que sea más nuevo que el remoto.
  */
 (function (global) {
   'use strict';
@@ -21,9 +20,21 @@
     return res.ok && (res.headers.get('content-type') || '').includes('application/json');
   }
 
+  function errorSesion(mensaje) {
+    const e = new Error(mensaje);
+    e.sinSesion = true;
+    return e;
+  }
+
+  async function encabezadosAuth() {
+    const sesion = await global.DespensaDB.leerSesion();
+    if (!sesion || !sesion.token) throw errorSesion('Inicia sesión para sincronizar.');
+    return { Authorization: 'Bearer ' + sesion.token };
+  }
+
   // Une una lista remota con lo que hay en IndexedDB.
   // `subirNuevos`: los registros nuevos quedan pendientes para subirlos a la nube
-  // (se usa con el archivo JSON inicial, que todavía no existe en el servidor).
+  // (se usa con el archivo JSON inicial, que todavía no existe en la cuenta).
   async function fusionar(remotos, { subirNuevos = false } = {}) {
     const db = global.DespensaDB;
     const cambios = [];
@@ -34,58 +45,62 @@
       if (!local) {
         cambios.push({ ...r, pendiente: subirNuevos });
       } else if (!local.pendiente && tRemoto === Number(local.actualizado)) {
-        // Ya está igual en ambos lados: no hay nada que cambiar.
+        // Ya está igual en ambos lados.
       } else if (!subirNuevos && tRemoto >= (Number(local.actualizado) || 0)) {
         // El remoto (nube) es igual o más nuevo: lo tomamos, conservando la foto local.
         cambios.push({ ...local, ...r, foto: local.foto, pendiente: false });
       }
-      // Si el local es más nuevo, se conserva tal cual (y sigue pendiente si lo estaba).
     }
     await db.guardarVarios(cambios);
     return cambios.length;
   }
 
-  // Sube los pendientes y baja la lista completa del servidor.
+  // Sube los pendientes y baja la lista completa del usuario.
   async function sincronizar() {
+    const auth = await encabezadosAuth();
     const pendientes = await global.DespensaDB.pendientes();
-    // Las fotos se quedan en el dispositivo para no mandar megas por la red.
+    // Las fotos se quedan en el dispositivo para no gastar datos.
     const cuerpo = pendientes.map(({ foto, pendiente, ...resto }) => ({ ...resto, tieneFoto: Boolean(foto) }));
 
     const res = await fetch(URL_API, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: { 'Content-Type': 'application/json', ...auth },
       body: JSON.stringify({ gastos: cuerpo })
     });
+    if (res.status === 401) throw errorSesion('Tu sesión expiró. Vuelve a iniciar sesión.');
     if (!esRespuestaJSON(res)) {
       throw new Error('El servidor de sincronización no está disponible. Tus gastos siguen guardados en el celular.');
     }
     const datos = await res.json();
-    const actualizados = await fusionar(datos.gastos);
-    return { enviados: pendientes.length, recibidos: actualizados, total: (datos.gastos || []).length };
+    await fusionar(datos.gastos);
+    return { enviados: pendientes.length, total: (datos.gastos || []).length };
   }
 
-  // Botón "Cargar datos": lee el JSON del sitio y, si existe, el de la nube.
-  // Gracias al service worker (Network First) funciona también sin internet.
+  // Botón "Cargar datos": lee el JSON del sitio y los gastos del usuario en la nube.
+  // El JSON usa Network First en el service worker, así que funciona sin internet.
   async function cargarDatos() {
     const resultado = { registros: 0, fuentes: [], desdeCache: false };
 
-    const fuentes = [
-      { nombre: 'archivo JSON', url: URL_JSON, subirNuevos: true },
-      { nombre: 'nube', url: URL_API, subirNuevos: false }
-    ];
-
-    for (const f of fuentes) {
-      try {
-        const res = await fetch(f.url, { headers: { Accept: 'application/json' } });
-        if (!esRespuestaJSON(res)) continue;
+    // 1) Archivo JSON con datos iniciales
+    try {
+      const res = await fetch(URL_JSON, { headers: { Accept: 'application/json' } });
+      if (esRespuestaJSON(res)) {
         const datos = await res.json();
-        resultado.registros += await fusionar(datos.gastos, { subirNuevos: f.subirNuevos });
-        resultado.fuentes.push(f.nombre);
+        resultado.registros += await fusionar(datos.gastos, { subirNuevos: true });
+        resultado.fuentes.push('archivo JSON');
         if (res.headers.get('X-Desde-Cache')) resultado.desdeCache = true;
-      } catch (e) {
-        // Sin red y sin copia en caché: se ignora esta fuente.
       }
-    }
+    } catch (e) { /* sin red y sin copia en caché */ }
+
+    // 2) Gastos de la cuenta en la nube
+    try {
+      const res = await fetch(URL_API, { headers: { Accept: 'application/json', ...(await encabezadosAuth()) } });
+      if (esRespuestaJSON(res)) {
+        const datos = await res.json();
+        resultado.registros += await fusionar(datos.gastos);
+        resultado.fuentes.push('tu cuenta');
+      }
+    } catch (e) { /* sin internet: se queda lo local */ }
 
     if (!resultado.fuentes.length) {
       throw new Error('No se pudieron cargar datos (sin conexión y sin copia en caché).');

@@ -26,6 +26,46 @@
     <span id="estado-pendientes" class="pendientes" hidden></span>
   </div>
 
+  <!-- Inicio de sesión -->
+  <section id="pantalla-login" class="login" hidden>
+    <div class="tarjeta login-tarjeta">
+      <img src="/icons/icon-192.png" alt="" width="64" height="64" class="login-logo">
+      <h1>Mi Despensa</h1>
+      <p class="nota">Entra a tu cuenta para llevar el control de tus gastos. Cada cuenta tiene sus propios datos.</p>
+
+      <div class="pestanas" role="tablist">
+        <button type="button" role="tab" data-modo="entrar" aria-selected="true">Iniciar sesión</button>
+        <button type="button" role="tab" data-modo="registro" aria-selected="false">Crear cuenta</button>
+      </div>
+
+      <form id="form-login" autocomplete="on">
+        <label id="campo-nombre" hidden>
+          Tu nombre
+          <input name="nombre" maxlength="60" autocomplete="name" placeholder="Ej. Ana López">
+        </label>
+        <label>
+          Usuario
+          <input name="usuario" required minlength="3" maxlength="30" pattern="[A-Za-z0-9._\-]{3,30}"
+                 autocomplete="username" autocapitalize="none" spellcheck="false" placeholder="Ej. ana.lopez">
+        </label>
+        <label>
+          Contraseña
+          <input name="password" type="password" required minlength="6" maxlength="200" autocomplete="current-password">
+        </label>
+        <p id="login-error" class="error" role="alert" hidden></p>
+        <button type="submit" id="btn-login" class="btn btn-primario btn-bloque">Iniciar sesión</button>
+      </form>
+
+      <div id="bloque-google" hidden>
+        <div class="separador"><span>o</span></div>
+        <div id="btn-google" class="btn-google"></div>
+      </div>
+
+      <p id="login-offline" class="aviso" hidden>Estás sin internet. Para iniciar sesión por primera vez necesitas conexión; después la app funciona offline.</p>
+    </div>
+  </section>
+
+  <div id="app" hidden>
   <header class="encabezado">
     <div class="marca">
       <img src="/icons/icon-192.png" alt="" width="40" height="40">
@@ -34,8 +74,20 @@
         <p class="sub">Control de gastos del súper</p>
       </div>
     </div>
-    <button id="btn-instalar" class="btn btn-chico btn-claro" hidden>Instalar app</button>
+    <div class="encabezado-acciones">
+      <button id="btn-instalar" class="btn btn-chico btn-claro" hidden>Instalar app</button>
+    </div>
   </header>
+
+  <div class="usuario-barra">
+    <img id="usuario-foto" alt="" width="28" height="28" hidden referrerpolicy="no-referrer">
+    <span id="usuario-inicial" class="inicial" aria-hidden="true"></span>
+    <span class="usuario-texto">
+      <strong id="usuario-nombre"></strong>
+      <span id="usuario-detalle" class="nota"></span>
+    </span>
+    <button id="btn-salir" class="btn btn-chico btn-claro">Salir</button>
+  </div>
 
   <main class="contenedor">
     <p id="aviso-ios" class="aviso" hidden>
@@ -140,6 +192,7 @@
       <p id="lista-vacia" class="vacio">Aún no hay gastos. Registra uno o toca <strong>Cargar datos</strong>.</p>
     </section>
   </main>
+  </div>
 
   <!-- Modal de cámara -->
   <dialog id="modal-camara" class="modal">
@@ -168,6 +221,7 @@
   <script src="/js/db.js" defer></script>
   <script src="/js/sync.js" defer></script>
   <script src="/js/camara.js" defer></script>
+  <script src="/js/auth.js" defer></script>
   <script src="/js/app.js" defer></script>
 </body>
 </html>

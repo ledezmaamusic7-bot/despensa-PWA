@@ -42,8 +42,15 @@
     btnCancelarCamara: $('#btn-cancelar-camara'),
     modalFoto: $('#modal-foto'),
     fotoGrande: $('#foto-grande'),
-    toast: $('#toast')
+    toast: $('#toast'),
+    usuarioFoto: $('#usuario-foto'),
+    usuarioInicial: $('#usuario-inicial'),
+    usuarioNombre: $('#usuario-nombre'),
+    usuarioDetalle: $('#usuario-detalle'),
+    btnSalir: $('#btn-salir')
   };
+
+  let sesionActual = null; // { token, usuario: { id, nombre, usuario, email, foto, proveedor } }
 
   let fotoActual = null;   // dataURL de la foto del ticket en el formulario
   let sincronizando = false;
@@ -89,7 +96,7 @@
   }
 
   function mostrarUltimaSync() {
-    const t = Number(localStorage.getItem('ultimaSync'));
+    const t = Number(localStorage.getItem('ultimaSync-' + (sesionActual ? sesionActual.usuario.id : '')));
     el.infoSync.textContent = t
       ? 'Última sincronización: ' + new Date(t).toLocaleString('es-MX', { dateStyle: 'short', timeStyle: 'short' })
       : '';
@@ -97,6 +104,7 @@
 
   window.addEventListener('online', () => {
     actualizarEstado();
+    if (!sesionActual) return;
     avisar('Conexión recuperada. Sincronizando…');
     sincronizarAhora({ silencioso: true });
     // La red a veces tarda unos segundos en estar lista: segundo intento.
@@ -107,7 +115,12 @@
 
   // Avisa a otras pestañas/ventanas abiertas de la app que hubo cambios.
   const canal = 'BroadcastChannel' in window ? new BroadcastChannel('despensa') : null;
-  if (canal) canal.onmessage = () => { render(); mostrarUltimaSync(); };
+  if (canal) {
+    canal.onmessage = (e) => {
+      if (e.data === 'sesion') location.reload(); // se inició o cerró sesión en otra pestaña
+      else if (sesionActual) { render(); mostrarUltimaSync(); }
+    };
+  }
   const avisarPestanas = () => canal && canal.postMessage('cambio');
   window.addEventListener('offline', () => {
     actualizarEstado();
@@ -276,14 +289,15 @@
     el.btnSync.disabled = true;
     try {
       const r = await DespensaSync.sincronizar();
-      localStorage.setItem('ultimaSync', Date.now());
+      localStorage.setItem('ultimaSync-' + sesionActual.usuario.id, Date.now());
       mostrarUltimaSync();
       await render();
       avisarPestanas();
       if (!silencioso) avisar(`Sincronizado: ${r.enviados} enviados, ${r.total} en la nube.`);
     } catch (err) {
       await actualizarPendientes();
-      if (!silencioso) avisar(err.message || 'No se pudo sincronizar.');
+      if (err.sinSesion) DespensaAuth.sesionExpirada();
+      else if (!silencioso) avisar(err.message || 'No se pudo sincronizar.');
     } finally {
       sincronizando = false;
       el.btnSync.disabled = false;
@@ -406,32 +420,60 @@
 
     // Mensajes del service worker (p. ej. Background Sync terminada)
     navigator.serviceWorker.addEventListener('message', (e) => {
-      if (e.data && e.data.tipo === 'sync-completo') {
-        localStorage.setItem('ultimaSync', Date.now());
+      if (e.data && e.data.tipo === 'sync-completo' && sesionActual) {
+        localStorage.setItem('ultimaSync-' + sesionActual.usuario.id, Date.now());
         mostrarUltimaSync();
         render();
       }
     });
   }
 
+  /* ================= Usuario ================= */
+
+  function mostrarUsuario(u) {
+    el.usuarioNombre.textContent = u.nombre || u.usuario || 'Mi cuenta';
+    el.usuarioDetalle.textContent = u.proveedor === 'google' ? (u.email || 'Cuenta de Google') : '@' + u.usuario;
+    if (u.foto) {
+      el.usuarioFoto.src = u.foto;
+      el.usuarioFoto.hidden = false;
+      el.usuarioInicial.textContent = '';
+    } else {
+      el.usuarioInicial.textContent = (u.nombre || u.usuario || '?').trim().charAt(0).toUpperCase();
+    }
+  }
+
+  el.btnSalir.addEventListener('click', () => DespensaAuth.cerrarSesion());
+
   /* ================= Inicio ================= */
 
-  el.form.fecha.value = hoyISO();
+  // Base de datos de la versión anterior (antes de las cuentas): ya no se usa.
+  try { indexedDB.deleteDatabase('despensa-db'); } catch (e) { /* nada */ }
+
   actualizarEstado();
-  mostrarUltimaSync();
-  render().then(() => {
-    if (navigator.onLine) sincronizarAhora({ silencioso: true });
-  });
 
-  // Reintento periódico por si quedaron pendientes (navegadores sin Background Sync).
-  setInterval(async () => {
-    if (navigator.onLine && !sincronizando && (await DespensaDB.pendientes()).length) {
-      sincronizarAhora({ silencioso: true });
+  DespensaAuth.iniciar({
+    avisar,
+    alEntrar: async (sesion) => {
+      sesionActual = sesion;
+      DespensaDB.usar(sesion.usuario.id);
+      mostrarUsuario(sesion.usuario);
+
+      el.form.fecha.value = hoyISO();
+      mostrarUltimaSync();
+      await render();
+      if (navigator.onLine) sincronizarAhora({ silencioso: true });
+
+      // Reintento periódico por si quedaron pendientes (navegadores sin Background Sync).
+      setInterval(async () => {
+        if (navigator.onLine && !sincronizando && (await DespensaDB.pendientes()).length) {
+          sincronizarAhora({ silencioso: true });
+        }
+      }, 60000);
+
+      // Acceso directo del manifest: /?accion=nuevo
+      if (new URLSearchParams(location.search).get('accion') === 'nuevo') {
+        el.form.descripcion.focus();
+      }
     }
-  }, 60000);
-
-  // Acceso directo del manifest: /?accion=nuevo
-  if (new URLSearchParams(location.search).get('accion') === 'nuevo') {
-    el.form.descripcion.focus();
-  }
+  });
 })();

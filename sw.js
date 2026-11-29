@@ -4,14 +4,17 @@
  * Dos estrategias de caché:
  *   1) CACHE FIRST (primero caché)  → archivos de la app: HTML, CSS, JS, íconos, manifest.
  *      Se sirven al instante desde la caché; si no están, se piden a la red y se guardan.
- *   2) NETWORK FIRST (primero red)  → datos JSON (/data/*.json y /api/*).
+ *   2) NETWORK FIRST (primero red)  → datos JSON (/data/*.json).
+ *
+ * Las peticiones a /api/ (cuentas y gastos de cada usuario) NO se guardan en caché,
+ * para que los datos de una cuenta nunca se muestren a otra persona.
  *      Se intenta traer lo más reciente; si no hay internet, se responde con la última copia guardada.
  *
  * Además: Background Sync ("sync-gastos") para subir los gastos pendientes al volver la conexión.
  *
  * Cambia VERSION cada vez que modifiques archivos de la app para que se actualice la caché.
  */
-const VERSION = 'v1.0.0';
+const VERSION = 'v2.0.0';
 const CACHE_ESTATICO = `despensa-estatico-${VERSION}`;
 const CACHE_DATOS = `despensa-datos-${VERSION}`;
 
@@ -24,6 +27,7 @@ const APP_SHELL = [
   '/js/db.js',
   '/js/sync.js',
   '/js/camara.js',
+  '/js/auth.js',
   '/js/app.js',
   '/icons/icon-192.png',
   '/icons/icon-512.png',
@@ -102,9 +106,10 @@ self.addEventListener('fetch', (event) => {
   const url = new URL(request.url);
   if (url.origin !== self.location.origin) return;
 
-  const esDato = url.pathname.startsWith('/api/') || url.pathname.startsWith('/data/');
+  // Datos privados de cada cuenta: siempre directo a la red, nunca a la caché.
+  if (url.pathname.startsWith('/api/')) return;
 
-  if (esDato) {
+  if (url.pathname.startsWith('/data/')) {
     event.respondWith(networkFirst(request));
     return;
   }
@@ -124,7 +129,13 @@ self.addEventListener('fetch', (event) => {
 self.addEventListener('sync', (event) => {
   if (event.tag === 'sync-gastos') {
     event.waitUntil(
-      self.DespensaSync.sincronizar().then(async (resultado) => {
+      (async () => {
+        const sesion = await self.DespensaDB.leerSesion();
+        if (!sesion) return null;                    // nadie ha iniciado sesión
+        self.DespensaDB.usar(sesion.usuario.id);
+        return self.DespensaSync.sincronizar();
+      })().then(async (resultado) => {
+        if (!resultado) return;
         const clientes = await self.clients.matchAll({ includeUncontrolled: true });
         clientes.forEach((c) => c.postMessage({ tipo: 'sync-completo', resultado }));
       })

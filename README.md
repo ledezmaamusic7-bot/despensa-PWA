@@ -1,66 +1,58 @@
 # Mi Despensa · PWA de gastos de despensa
 
-PWA instalable para registrar los gastos del súper desde el celular. Funciona **con y sin internet**, guarda la **foto del ticket con la cámara** y **sincroniza** los datos en formato JSON con la nube de Netlify.
+PWA instalable para registrar los gastos del súper desde el celular. Funciona **con y sin internet**, guarda la **foto del ticket con la cámara**, cada persona tiene **su propia cuenta** (usuario y contraseña o Google) y los datos se **sincronizan** en formato JSON con la nube de Netlify.
 
-## Estructura
+## Estructura del repositorio
 
 ```
-despensa-pwa/
-├── netlify.toml              ← configuración de Netlify (carpeta pública, funciones, headers)
-├── package.json              ← dependencia @netlify/blobs para la función de sincronización
+├── netlify.toml               ← configuración de Netlify (publicación, funciones, redirecciones, headers)
+├── package.json               ← dependencia @netlify/blobs
 ├── netlify/functions/
-│   └── sync.mjs              ← API /api/sync (GET y POST) que guarda el JSON en Netlify Blobs
-└── public/                   ← lo que se publica
-    ├── index.html
-    ├── offline.html          ← página de respaldo sin conexión
-    ├── manifest.json         ← hace la app instalable
-    ├── sw.js                 ← service worker (caché + Background Sync)
-    ├── css/styles.css
-    ├── js/db.js              ← IndexedDB (guardado local, offline)
-    ├── js/sync.js            ← carga y sincronización de datos JSON
-    ├── js/camara.js          ← sensor nativo: cámara (getUserMedia)
-    ├── js/app.js             ← interfaz
-    ├── data/gastos.json      ← datos JSON iniciales
-    └── icons/                ← íconos 192, 512, maskable y Apple
+│   └── sync.mjs               ← API: cuentas (/api/auth/*) y gastos de cada usuario (/api/sync)
+├── index.html                 ← app + pantalla de inicio de sesión
+├── offline.html               ← página de respaldo sin conexión
+├── manifest.json              ← hace la app instalable
+├── sw.js                      ← service worker (caché + Background Sync)
+├── styles.css
+├── db.js                      ← IndexedDB: una base de datos por usuario + sesión
+├── sync.js                    ← carga y sincronización de datos JSON
+├── auth.js                    ← inicio de sesión (usuario/contraseña y Google)
+├── camara.js                  ← sensor nativo: cámara (getUserMedia)
+├── app.js                     ← interfaz
+├── gastos.json                ← datos JSON iniciales (se sirve como /data/gastos.json)
+└── *.png                      ← íconos (se sirven como /icons/...)
 ```
+
+Los archivos están en la raíz; las reglas de `netlify.toml` hacen que `/css/`, `/js/`, `/icons/` y `/data/` los encuentren.
 
 ## Requisitos cubiertos
 
 | Requisito | Dónde |
 |---|---|
-| Online y offline | `sw.js` + `js/db.js` (IndexedDB) |
-| Instalable / manifest correcto | `manifest.json` (name, short_name, start_url, scope, display standalone, íconos 192/512 + maskable, theme/background color) y botón **Instalar app** (`beforeinstallprompt`) |
-| Service worker con **2 estrategias de caché** | **Cache First** para la app (HTML, CSS, JS, íconos) y **Network First** para los datos JSON (`/data/*` y `/api/*`) |
-| Datos JSON para sincronizar | `data/gastos.json` + `/api/sync` (Netlify Function + Netlify Blobs) + Background Sync |
-| API de sensor nativo | Cámara con `navigator.mediaDevices.getUserMedia` (cámara trasera, cambio de cámara) y respaldo `<input capture="environment">`. Extra: vibración al guardar |
-| Botón para cargar datos | **Cargar datos** (lee el JSON; sin internet usa la copia en caché) |
-| Barra de estado online/offline | Barra superior verde/roja con número de registros sin sincronizar |
+| Online y offline | `sw.js` + `db.js` (IndexedDB) |
+| Instalable / manifest correcto | `manifest.json` + botón **Instalar app** |
+| Service worker con **2 estrategias de caché** | **Cache First** para la app y **Network First** para los datos JSON (`/data/*`) |
+| Datos JSON y sincronización | `gastos.json` + `/api/sync` (Netlify Blobs) + Background Sync |
+| Sensor nativo | Cámara con `getUserMedia` (y respaldo `<input capture>`); vibración al guardar |
+| Botón para cargar datos | **Cargar datos** |
+| Barra de estado online/offline | Barra superior verde/roja con número de gastos sin sincronizar |
+| Cuentas de usuario | Usuario y contraseña, o **Continuar con Google** |
 
-## Cómo funciona la sincronización
+## Cuentas y privacidad
 
-1. Cada gasto se guarda primero en el celular (IndexedDB) marcado como **Pendiente**.
-2. Con internet, la app hace `POST /api/sync` con los pendientes; el servidor los fusiona y regresa la lista completa → quedan **Sincronizado**.
-3. Sin internet, se registra una *Background Sync* (`sync-gastos`); cuando vuelve la conexión el service worker sube los pendientes (en Chrome/Android). En otros navegadores se sincroniza al detectar el evento `online` o con el botón **Sincronizar**.
-4. Si dos dispositivos editan el mismo gasto, gana el cambio más reciente (`actualizado`).
-5. Las fotos de los tickets se quedan en el celular (no se suben, para no gastar datos).
+- Cada cuenta guarda sus gastos aparte en la nube (`gastos/<id del usuario>`). La API solo entrega los gastos de quien inició sesión.
+- Las contraseñas se guardan cifradas con **scrypt** y una sal aleatoria; nunca en texto.
+- La sesión dura 90 días. Solo se necesita internet para entrar la primera vez; después la app funciona offline.
+- En el celular, cada usuario tiene su propia base de datos. Al presionar **Salir** se borran del celular los gastos de esa cuenta (siguen en la nube).
+- Las respuestas de `/api/` nunca se guardan en la caché del service worker.
 
-## Publicar en Netlify
+## Activar "Continuar con Google"
 
-**Opción recomendada (con sincronización en la nube):** sube la carpeta a un repositorio de GitHub y en Netlify elige *Add new site → Import an existing project*. Netlify lee `netlify.toml` solo: carpeta pública `public`, funciones en `netlify/functions`. No necesitas comando de build.
+1. En https://console.cloud.google.com crea un proyecto.
+2. Configura la pantalla de consentimiento de OAuth (**Google Auth Platform**): tipo **Externo**, nombre de la app y tu correo. En **Audiencia** publica la app (o agrega usuarios de prueba).
+3. En **Clientes** crea un **ID de cliente de OAuth** de tipo **Aplicación web** y en **Orígenes autorizados de JavaScript** agrega `https://miidespensaa.netlify.app`.
+4. Copia el **ID de cliente** (termina en `.apps.googleusercontent.com`).
+5. En Netlify: **Project configuration → Environment variables → Add a variable**: nombre `GOOGLE_CLIENT_ID`, valor el ID de cliente.
+6. Vuelve a desplegar (**Deploys → Trigger deploy**). El botón de Google aparece solo cuando la variable existe.
 
-También con la CLI:
-```bash
-npm install
-npx netlify deploy --prod
-```
-
-**Opción rápida (arrastrar y soltar):** arrastra **solo la carpeta `public`** a https://app.netlify.com/drop. Todo funciona (instalación, offline, cámara, cargar datos) excepto la sincronización con la nube, porque ese método no publica funciones; los gastos quedan guardados en el celular y la app avisa que el servidor no está disponible.
-
-## Probar
-
-- En Chrome: DevTools → **Application** → *Manifest* (debe decir que es instalable) y *Service workers*.
-- DevTools → **Network** → *Offline*: recarga la página, sigue abriendo; agrega gastos y verás la barra roja y el contador de pendientes.
-- Al quitar *Offline* la barra se pone verde y los gastos se sincronizan.
-- La cámara solo funciona en **HTTPS** (Netlify ya lo da) o en `localhost`.
-
-> Cada vez que cambies archivos de la app, sube el número de `VERSION` en `public/sw.js` para que los celulares descarguen la nueva versión.
+> Cada vez que cambies archivos de la app, sube el número de `VERSION` en `sw.js` para que los celulares descarguen la nueva versión.
