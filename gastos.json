@@ -1,0 +1,14 @@
+{
+  "version": 1,
+  "descripcion": "Datos iniciales de ejemplo para Mi Despensa. El botón 'Cargar datos' los importa al celular.",
+  "gastos": [
+    { "id": "demo-001", "descripcion": "Leche entera 1 L (x6)", "monto": 162.00, "categoria": "Lácteos", "tienda": "Soriana", "fecha": "2026-11-02", "actualizado": 1793491200000 },
+    { "id": "demo-002", "descripcion": "Tortillas 1 kg", "monto": 28.00, "categoria": "Abarrotes", "tienda": "Tortillería", "fecha": "2026-11-03", "actualizado": 1793491200000 },
+    { "id": "demo-003", "descripcion": "Huevo 30 piezas", "monto": 95.50, "categoria": "Abarrotes", "tienda": "Oxxo", "fecha": "2026-11-05", "actualizado": 1793491200000 },
+    { "id": "demo-004", "descripcion": "Jitomate, cebolla y chile", "monto": 74.30, "categoria": "Frutas y verduras", "tienda": "Mercado", "fecha": "2026-11-08", "actualizado": 1793491200000 },
+    { "id": "demo-005", "descripcion": "Pechuga de pollo 1.5 kg", "monto": 189.00, "categoria": "Carnes", "tienda": "HEB", "fecha": "2026-11-10", "actualizado": 1793491200000 },
+    { "id": "demo-006", "descripcion": "Detergente y cloro", "monto": 118.90, "categoria": "Limpieza", "tienda": "Walmart", "fecha": "2026-11-14", "actualizado": 1793491200000 },
+    { "id": "demo-007", "descripcion": "Garrafón de agua", "monto": 42.00, "categoria": "Bebidas", "tienda": "Purificadora", "fecha": "2026-11-18", "actualizado": 1793491200000 },
+    { "id": "demo-008", "descripcion": "Arroz, frijol y aceite", "monto": 136.40, "categoria": "Abarrotes", "tienda": "Soriana", "fecha": "2026-11-22", "actualizado": 1793491200000 }
+  ]
+}

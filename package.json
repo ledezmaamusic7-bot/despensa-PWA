@@ -1,0 +1,13 @@
+{
+  "name": "mi-despensa-pwa",
+  "version": "1.0.0",
+  "private": true,
+  "description": "PWA para gestionar gastos de despensa, online y offline",
+  "type": "module",
+  "scripts": {
+    "dev": "netlify dev"
+  },
+  "dependencies": {
+    "@netlify/blobs": "^8.1.0"
+  }
+}
