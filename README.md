@@ -20,7 +20,8 @@ PWA instalable para registrar los gastos del súper desde el celular. Funciona *
 ├── camara.js                  ← sensor nativo: cámara (getUserMedia)
 ├── ticket.js                  ← lector de tickets (OCR con Tesseract.js) y desglose por artículo
 ├── app.js                     ← interfaz
-├── gastos.json                ← datos JSON iniciales (se sirve como /data/gastos.json)
+├── catalogo.js                ← autocompletar productos y categoría automática
+├── catalogo.json              ← catálogo de productos y su categoría (se sirve como /data/catalogo.json)
 └── *.png                      ← íconos (se sirven como /icons/...)
 ```
 
@@ -32,10 +33,10 @@ Los archivos están en la raíz; las reglas de `netlify.toml` hacen que `/css/`,
 |---|---|
 | Online y offline | `sw.js` + `db.js` (IndexedDB) |
 | Instalable / manifest correcto | `manifest.json` + botón **Instalar app** |
-| Service worker con **2 estrategias de caché** | **Cache First** para la app y **Network First** para los datos JSON (`/data/*`) |
-| Datos JSON y sincronización | `gastos.json` + `/api/sync` (Netlify Blobs) + Background Sync |
+| Service worker con **2 estrategias de caché** | **Cache First** para la app y **Network First** para los datos JSON (`/data/catalogo.json`) |
+| Datos JSON y sincronización | Gastos en JSON por usuario en `/api/sync` (Netlify Blobs) + Background Sync; catálogo `catalogo.json` |
 | Sensor nativo | Cámara con `getUserMedia` (y respaldo `<input capture>`); vibración al guardar |
-| Botón para cargar datos | **Cargar datos** |
+| Botón para cargar datos | **Cargar mis datos**: baja los gastos guardados en tu cuenta (otro celular, después de cerrar sesión, etc.) |
 | Barra de estado online/offline | Barra superior verde/roja con número de gastos sin sincronizar |
 | Cuentas de usuario | Usuario y contraseña, o **Continuar con Google** |
 | Lectura de tickets | Foto del ticket → OCR → un gasto por artículo |
@@ -47,6 +48,10 @@ Los archivos están en la raíz; las reglas de `netlify.toml` hacen que `/css/`,
 - La sesión dura 90 días. Solo se necesita internet para entrar la primera vez; después la app funciona offline.
 - En el celular, cada usuario tiene su propia base de datos. Al presionar **Salir** se borran del celular los gastos de esa cuenta (siguen en la nube).
 - Las respuestas de `/api/` nunca se guardan en la caché del service worker.
+
+## Catálogo de productos
+
+`catalogo.json` tiene productos comunes de despensa con su categoría y palabras clave. La app lo usa para **autocompletar** el campo "Producto", **elegir la categoría sola** (si no la cambiaste a mano) y mejorar las categorías de los artículos leídos del ticket. Se carga con **Network First**, así que sin internet se usa la última copia guardada. Para agregar productos, edita el archivo y sube la `VERSION` de `sw.js`.
 
 ## Lectura de tickets
 

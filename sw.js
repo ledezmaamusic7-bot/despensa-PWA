@@ -4,7 +4,7 @@
  * Dos estrategias de caché:
  *   1) CACHE FIRST (primero caché)  → archivos de la app: HTML, CSS, JS, íconos, manifest.
  *      Se sirven al instante desde la caché; si no están, se piden a la red y se guardan.
- *   2) NETWORK FIRST (primero red)  → datos JSON (/data/*.json).
+ *   2) NETWORK FIRST (primero red)  → datos JSON (/data/catalogo.json: catálogo de productos).
  *
  * Extra: el motor del lector de tickets (Tesseract.js desde cdn.jsdelivr.net) se guarda con
  * Cache First en su propia caché, para poder leer tickets sin internet después de la primera vez.
@@ -17,7 +17,7 @@
  *
  * Cambia VERSION cada vez que modifiques archivos de la app para que se actualice la caché.
  */
-const VERSION = 'v2.1.0';
+const VERSION = 'v2.2.0';
 const CACHE_ESTATICO = `despensa-estatico-${VERSION}`;
 const CACHE_DATOS = `despensa-datos-${VERSION}`;
 const CACHE_OCR = 'despensa-ocr-v1'; // motor del lector de tickets (no cambia con cada versión)
@@ -31,6 +31,7 @@ const APP_SHELL = [
   '/js/db.js',
   '/js/sync.js',
   '/js/camara.js',
+  '/js/catalogo.js',
   '/js/ticket.js',
   '/js/auth.js',
   '/js/app.js',
@@ -40,7 +41,7 @@ const APP_SHELL = [
   '/icons/apple-touch-icon.png'
 ];
 
-const DATOS_INICIALES = ['/data/gastos.json'];
+const DATOS_INICIALES = ['/data/catalogo.json'];   // catálogo de productos (JSON)
 
 // Funciones compartidas con la página (IndexedDB + sincronización)
 importScripts('/js/db.js', '/js/sync.js');

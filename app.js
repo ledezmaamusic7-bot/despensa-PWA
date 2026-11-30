@@ -329,21 +329,46 @@
   el.btnSync.addEventListener('click', () => sincronizarAhora());
 
   // Botón "Cargar datos"
+  // Botón "Cargar mis datos": baja los gastos guardados en tu cuenta (útil en otro celular o al volver a entrar)
   el.btnCargar.addEventListener('click', async () => {
+    if (!navigator.onLine) {
+      avisar('Necesitas internet para cargar tus datos de la cuenta. Lo que ya está en el celular sigue aquí.');
+      return;
+    }
     el.btnCargar.disabled = true;
     try {
       const r = await DespensaSync.cargarDatos();
       await render();
       avisarPestanas();
-      const origen = r.desdeCache ? ' (copia en caché, sin conexión)' : '';
-      avisar(`Datos cargados desde ${r.fuentes.join(' y ')}${origen}: ${r.registros} registros nuevos o actualizados.`);
+      avisar(r.registros
+        ? `Se cargaron ${r.registros} gasto(s) de tu cuenta.`
+        : `Tus datos ya estaban al día (${r.total} gasto(s) en tu cuenta).`);
       if (await DespensaDB.pendientes().then((p) => p.length)) programarSync();
     } catch (err) {
-      avisar(err.message);
+      if (err.sinSesion) DespensaAuth.sesionExpirada();
+      else avisar(err.message);
     } finally {
       el.btnCargar.disabled = false;
     }
   });
+
+  /* ================= Catálogo: autocompletar y categoría automática ================= */
+
+  let categoriaManual = false; // si el usuario eligió la categoría a mano, no se la cambiamos
+
+  async function prepararCatalogo() {
+    await DespensaCatalogo.cargar();
+    const lista = document.getElementById('lista-productos');
+    lista.replaceChildren(...DespensaCatalogo.nombres().map((n) => new Option(n)));
+  }
+
+  el.form.descripcion.addEventListener('input', () => {
+    if (categoriaManual) return;
+    const cat = DespensaCatalogo.categoria(el.form.descripcion.value);
+    if (cat) el.form.categoria.value = cat;
+  });
+  el.form.categoria.addEventListener('change', () => { categoriaManual = true; });
+  el.form.addEventListener('reset', () => { categoriaManual = false; });
 
   /* ================= Cámara (sensor nativo) ================= */
 
@@ -548,6 +573,7 @@
     el.ticketFecha.value = r.fecha || el.form.fecha.value || hoyISO();
     el.ticketTotal.textContent = r.total !== null ? dinero.format(r.total) : 'No se leyó';
     el.ticketTexto.textContent = r.texto.trim();
+    r.articulos.forEach((a) => { a.categoria = DespensaCatalogo.categoria(a.nombre) || a.categoria; });
     const filas = r.articulos.length ? r.articulos : [{ nombre: '', precio: r.total || 0, cantidad: 1, categoria: 'Abarrotes' }];
     el.ticketArticulos.replaceChildren(...filas.map(filaArticulo));
     el.btnSoloTotal.hidden = r.total === null;
@@ -693,6 +719,7 @@
       sesionActual = sesion;
       DespensaDB.usar(sesion.usuario.id);
       mostrarUsuario(sesion.usuario);
+      prepararCatalogo();
 
       el.form.fecha.value = hoyISO();
       mostrarUltimaSync();

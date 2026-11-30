@@ -115,7 +115,7 @@
     <section class="acciones" aria-label="Datos">
       <button id="btn-cargar" class="btn btn-primario">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m0 0-4-4m4 4 4-4M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/></svg>
-        Cargar datos
+        Cargar mis datos
       </button>
       <button id="btn-sync" class="btn btn-secundario">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12a8 8 0 0 1 14-5.3L20 9M20 4v5h-5M20 12a8 8 0 0 1-14 5.3L4 15m0 5v-5h5"/></svg>
@@ -130,7 +130,8 @@
       <form id="form-gasto" autocomplete="off">
         <label>
           Producto o descripción
-          <input name="descripcion" required maxlength="120" placeholder="Ej. Leche, huevo, tortillas">
+          <input name="descripcion" required maxlength="120" placeholder="Ej. Leche, huevo, tortillas" list="lista-productos">
+          <datalist id="lista-productos"></datalist>
         </label>
         <div class="fila">
           <label>
@@ -197,7 +198,7 @@
     <section aria-labelledby="titulo-lista">
       <h2 id="titulo-lista" class="titulo-seccion">Gastos registrados</h2>
       <ul id="lista-gastos" class="lista"></ul>
-      <p id="lista-vacia" class="vacio">Aún no hay gastos. Registra uno o toca <strong>Cargar datos</strong>.</p>
+      <p id="lista-vacia" class="vacio">Aún no hay gastos. Registra uno, lee un ticket o toca <strong>Cargar mis datos</strong> si ya tenías gastos en tu cuenta.</p>
     </section>
   </main>
   </div>
@@ -257,6 +258,7 @@
   <script src="/js/db.js" defer></script>
   <script src="/js/sync.js" defer></script>
   <script src="/js/camara.js" defer></script>
+  <script src="/js/catalogo.js" defer></script>
   <script src="/js/ticket.js" defer></script>
   <script src="/js/auth.js" defer></script>
   <script src="/js/app.js" defer></script>

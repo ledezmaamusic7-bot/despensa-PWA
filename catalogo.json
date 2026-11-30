@@ -1,0 +1,1167 @@
+{
+ "version": 1,
+ "descripcion": "Catálogo de productos comunes de despensa y su categoría. Lo usa la app para autocompletar el producto y elegir la categoría sola.",
+ "productos": [
+  {
+   "nombre": "Leche entera 1 L",
+   "categoria": "Lácteos",
+   "claves": [
+    "LECHE",
+    "LCH"
+   ]
+  },
+  {
+   "nombre": "Leche deslactosada 1 L",
+   "categoria": "Lácteos",
+   "claves": [
+    "DESLACT"
+   ]
+  },
+  {
+   "nombre": "Leche en polvo",
+   "categoria": "Lácteos",
+   "claves": [
+    "NIDO",
+    "CARNATION"
+   ]
+  },
+  {
+   "nombre": "Yogur natural",
+   "categoria": "Lácteos",
+   "claves": [
+    "YOGUR",
+    "YOGHURT",
+    "YOGH"
+   ]
+  },
+  {
+   "nombre": "Yogur para beber",
+   "categoria": "Lácteos",
+   "claves": [
+    "YOPLAIT",
+    "DANONINO",
+    "BEBIBLE"
+   ]
+  },
+  {
+   "nombre": "Queso panela",
+   "categoria": "Lácteos",
+   "claves": [
+    "PANELA"
+   ]
+  },
+  {
+   "nombre": "Queso Oaxaca",
+   "categoria": "Lácteos",
+   "claves": [
+    "OAXACA"
+   ]
+  },
+  {
+   "nombre": "Queso amarillo en rebanadas",
+   "categoria": "Lácteos",
+   "claves": [
+    "AMARILLO",
+    "AMERICANO",
+    "QUESO"
+   ]
+  },
+  {
+   "nombre": "Queso manchego",
+   "categoria": "Lácteos",
+   "claves": [
+    "MANCHEGO"
+   ]
+  },
+  {
+   "nombre": "Crema ácida",
+   "categoria": "Lácteos",
+   "claves": [
+    "CREMA ACIDA",
+    "CREMA"
+   ]
+  },
+  {
+   "nombre": "Mantequilla",
+   "categoria": "Lácteos",
+   "claves": [
+    "MANTEQUILLA"
+   ]
+  },
+  {
+   "nombre": "Margarina",
+   "categoria": "Lácteos",
+   "claves": [
+    "MARGARINA"
+   ]
+  },
+  {
+   "nombre": "Yakult",
+   "categoria": "Lácteos",
+   "claves": [
+    "YAKULT"
+   ]
+  },
+  {
+   "nombre": "Requesón",
+   "categoria": "Lácteos",
+   "claves": [
+    "REQUESON"
+   ]
+  },
+  {
+   "nombre": "Jocoque",
+   "categoria": "Lácteos",
+   "claves": [
+    "JOCOQUE"
+   ]
+  },
+  {
+   "nombre": "Pechuga de pollo",
+   "categoria": "Carnes",
+   "claves": [
+    "PECHUGA",
+    "POLLO"
+   ]
+  },
+  {
+   "nombre": "Pierna y muslo de pollo",
+   "categoria": "Carnes",
+   "claves": [
+    "PIERNA",
+    "MUSLO"
+   ]
+  },
+  {
+   "nombre": "Alitas de pollo",
+   "categoria": "Carnes",
+   "claves": [
+    "ALITA",
+    "ALITAS",
+    "BONELESS"
+   ]
+  },
+  {
+   "nombre": "Carne molida de res",
+   "categoria": "Carnes",
+   "claves": [
+    "MOLIDA"
+   ]
+  },
+  {
+   "nombre": "Bistec de res",
+   "categoria": "Carnes",
+   "claves": [
+    "BISTEC",
+    "BISTECK"
+   ]
+  },
+  {
+   "nombre": "Arrachera",
+   "categoria": "Carnes",
+   "claves": [
+    "ARRACHERA"
+   ]
+  },
+  {
+   "nombre": "Costilla de res",
+   "categoria": "Carnes",
+   "claves": [
+    "COSTILLA"
+   ]
+  },
+  {
+   "nombre": "Chuleta de cerdo",
+   "categoria": "Carnes",
+   "claves": [
+    "CHULETA"
+   ]
+  },
+  {
+   "nombre": "Carne de cerdo",
+   "categoria": "Carnes",
+   "claves": [
+    "CERDO",
+    "PUERCO"
+   ]
+  },
+  {
+   "nombre": "Jamón de pavo",
+   "categoria": "Carnes",
+   "claves": [
+    "JAMON"
+   ]
+  },
+  {
+   "nombre": "Salchicha de pavo",
+   "categoria": "Carnes",
+   "claves": [
+    "SALCHICHA"
+   ]
+  },
+  {
+   "nombre": "Chorizo",
+   "categoria": "Carnes",
+   "claves": [
+    "CHORIZO"
+   ]
+  },
+  {
+   "nombre": "Tocino",
+   "categoria": "Carnes",
+   "claves": [
+    "TOCINO"
+   ]
+  },
+  {
+   "nombre": "Filete de pescado",
+   "categoria": "Carnes",
+   "claves": [
+    "PESCADO",
+    "FILETE",
+    "TILAPIA",
+    "MOJARRA"
+   ]
+  },
+  {
+   "nombre": "Camarón",
+   "categoria": "Carnes",
+   "claves": [
+    "CAMARON"
+   ]
+  },
+  {
+   "nombre": "Milanesa",
+   "categoria": "Carnes",
+   "claves": [
+    "MILANESA"
+   ]
+  },
+  {
+   "nombre": "Nuggets de pollo",
+   "categoria": "Carnes",
+   "claves": [
+    "NUGGET"
+   ]
+  },
+  {
+   "nombre": "Hamburguesas congeladas",
+   "categoria": "Carnes",
+   "claves": [
+    "HAMBURGUESA"
+   ]
+  },
+  {
+   "nombre": "Mortadela",
+   "categoria": "Carnes",
+   "claves": [
+    "MORTADELA"
+   ]
+  },
+  {
+   "nombre": "Salami",
+   "categoria": "Carnes",
+   "claves": [
+    "SALAMI",
+    "PEPPERONI"
+   ]
+  },
+  {
+   "nombre": "Jitomate",
+   "categoria": "Frutas y verduras",
+   "claves": [
+    "JITOMATE",
+    "TOMATE ROJO"
+   ]
+  },
+  {
+   "nombre": "Tomate verde",
+   "categoria": "Frutas y verduras",
+   "claves": [
+    "TOMATILLO",
+    "TOMATE VERDE"
+   ]
+  },
+  {
+   "nombre": "Cebolla blanca",
+   "categoria": "Frutas y verduras",
+   "claves": [
+    "CEBOLLA"
+   ]
+  },
+  {
+   "nombre": "Chile serrano",
+   "categoria": "Frutas y verduras",
+   "claves": [
+    "SERRANO"
+   ]
+  },
+  {
+   "nombre": "Chile jalapeño",
+   "categoria": "Frutas y verduras",
+   "claves": [
+    "JALAPENO"
+   ]
+  },
+  {
+   "nombre": "Chile poblano",
+   "categoria": "Frutas y verduras",
+   "claves": [
+    "POBLANO"
+   ]
+  },
+  {
+   "nombre": "Papa blanca",
+   "categoria": "Frutas y verduras",
+   "claves": [
+    "PAPA BLANCA",
+    "PAPA"
+   ]
+  },
+  {
+   "nombre": "Zanahoria",
+   "categoria": "Frutas y verduras",
+   "claves": [
+    "ZANAHORIA"
+   ]
+  },
+  {
+   "nombre": "Aguacate",
+   "categoria": "Frutas y verduras",
+   "claves": [
+    "AGUACATE"
+   ]
+  },
+  {
+   "nombre": "Limón",
+   "categoria": "Frutas y verduras",
+   "claves": [
+    "LIMON"
+   ]
+  },
+  {
+   "nombre": "Plátano",
+   "categoria": "Frutas y verduras",
+   "claves": [
+    "PLATANO"
+   ]
+  },
+  {
+   "nombre": "Manzana",
+   "categoria": "Frutas y verduras",
+   "claves": [
+    "MANZANA"
+   ]
+  },
+  {
+   "nombre": "Naranja",
+   "categoria": "Frutas y verduras",
+   "claves": [
+    "NARANJA"
+   ]
+  },
+  {
+   "nombre": "Papaya",
+   "categoria": "Frutas y verduras",
+   "claves": [
+    "PAPAYA"
+   ]
+  },
+  {
+   "nombre": "Sandía",
+   "categoria": "Frutas y verduras",
+   "claves": [
+    "SANDIA"
+   ]
+  },
+  {
+   "nombre": "Melón",
+   "categoria": "Frutas y verduras",
+   "claves": [
+    "MELON"
+   ]
+  },
+  {
+   "nombre": "Mango",
+   "categoria": "Frutas y verduras",
+   "claves": [
+    "MANGO"
+   ]
+  },
+  {
+   "nombre": "Piña",
+   "categoria": "Frutas y verduras",
+   "claves": [
+    "PINA"
+   ]
+  },
+  {
+   "nombre": "Fresa",
+   "categoria": "Frutas y verduras",
+   "claves": [
+    "FRESA"
+   ]
+  },
+  {
+   "nombre": "Uva",
+   "categoria": "Frutas y verduras",
+   "claves": [
+    "UVA"
+   ]
+  },
+  {
+   "nombre": "Pepino",
+   "categoria": "Frutas y verduras",
+   "claves": [
+    "PEPINO"
+   ]
+  },
+  {
+   "nombre": "Lechuga",
+   "categoria": "Frutas y verduras",
+   "claves": [
+    "LECHUGA"
+   ]
+  },
+  {
+   "nombre": "Calabacita",
+   "categoria": "Frutas y verduras",
+   "claves": [
+    "CALABAZA",
+    "CALABACITA"
+   ]
+  },
+  {
+   "nombre": "Brócoli",
+   "categoria": "Frutas y verduras",
+   "claves": [
+    "BROCOLI"
+   ]
+  },
+  {
+   "nombre": "Elote",
+   "categoria": "Frutas y verduras",
+   "claves": [
+    "ELOTE"
+   ]
+  },
+  {
+   "nombre": "Nopales",
+   "categoria": "Frutas y verduras",
+   "claves": [
+    "NOPAL"
+   ]
+  },
+  {
+   "nombre": "Cilantro",
+   "categoria": "Frutas y verduras",
+   "claves": [
+    "CILANTRO"
+   ]
+  },
+  {
+   "nombre": "Ajo",
+   "categoria": "Frutas y verduras",
+   "claves": [
+    "AJO"
+   ]
+  },
+  {
+   "nombre": "Chayote",
+   "categoria": "Frutas y verduras",
+   "claves": [
+    "CHAYOTE"
+   ]
+  },
+  {
+   "nombre": "Espinaca",
+   "categoria": "Frutas y verduras",
+   "claves": [
+    "ESPINACA"
+   ]
+  },
+  {
+   "nombre": "Coca-Cola 2 L",
+   "categoria": "Bebidas",
+   "claves": [
+    "COCA",
+    "COCA COLA"
+   ]
+  },
+  {
+   "nombre": "Refresco",
+   "categoria": "Bebidas",
+   "claves": [
+    "REFRESCO",
+    "REF",
+    "PEPSI",
+    "SPRITE",
+    "FANTA",
+    "SQUIRT",
+    "MANZANITA",
+    "SIDRAL",
+    "MUNDET",
+    "TOPO CHICO"
+   ]
+  },
+  {
+   "nombre": "Agua natural 1 L",
+   "categoria": "Bebidas",
+   "claves": [
+    "AGUA",
+    "CIEL",
+    "BONAFONT",
+    "EPURA",
+    "GARRAFON"
+   ]
+  },
+  {
+   "nombre": "Agua mineral",
+   "categoria": "Bebidas",
+   "claves": [
+    "MINERAL",
+    "PENAFIEL"
+   ]
+  },
+  {
+   "nombre": "Jugo de naranja",
+   "categoria": "Bebidas",
+   "claves": [
+    "JUGO",
+    "NECTAR",
+    "JUMEX",
+    "DEL VALLE",
+    "BOING"
+   ]
+  },
+  {
+   "nombre": "Bebida energética",
+   "categoria": "Bebidas",
+   "claves": [
+    "MONSTER",
+    "RED BULL",
+    "AMPER",
+    "VOLT",
+    "BEBIDA ENER"
+   ]
+  },
+  {
+   "nombre": "Bebida hidratante",
+   "categoria": "Bebidas",
+   "claves": [
+    "GATORADE",
+    "POWERADE",
+    "ELECTROLIT",
+    "SUERO"
+   ]
+  },
+  {
+   "nombre": "Té helado",
+   "categoria": "Bebidas",
+   "claves": [
+    "TE ROJO",
+    "TE VERDE",
+    "FUZE",
+    "LIPTON",
+    "LATA TE"
+   ]
+  },
+  {
+   "nombre": "Cerveza",
+   "categoria": "Bebidas",
+   "claves": [
+    "CERVEZA",
+    "CERV",
+    "CORONA",
+    "MODELO",
+    "TECATE",
+    "INDIO",
+    "CARTA BLANCA",
+    "BOHEMIA",
+    "VICTORIA",
+    "HEINEKEN",
+    "XX"
+   ]
+  },
+  {
+   "nombre": "Vino",
+   "categoria": "Bebidas",
+   "claves": [
+    "VINO"
+   ]
+  },
+  {
+   "nombre": "Bebida",
+   "categoria": "Bebidas",
+   "claves": [
+    "BEBIDA"
+   ]
+  },
+  {
+   "nombre": "Huevo 18 piezas",
+   "categoria": "Abarrotes",
+   "claves": [
+    "HUEVO"
+   ]
+  },
+  {
+   "nombre": "Tortillas 1 kg",
+   "categoria": "Abarrotes",
+   "claves": [
+    "TORTILLA"
+   ]
+  },
+  {
+   "nombre": "Pan de caja",
+   "categoria": "Abarrotes",
+   "claves": [
+    "PAN BLANCO",
+    "PAN DE CAJA",
+    "BIMBO",
+    "WONDER"
+   ]
+  },
+  {
+   "nombre": "Pan dulce",
+   "categoria": "Abarrotes",
+   "claves": [
+    "PAN DULCE",
+    "CONCHA",
+    "DONA"
+   ]
+  },
+  {
+   "nombre": "Arroz 1 kg",
+   "categoria": "Abarrotes",
+   "claves": [
+    "ARROZ"
+   ]
+  },
+  {
+   "nombre": "Frijol negro",
+   "categoria": "Abarrotes",
+   "claves": [
+    "FRIJOL"
+   ]
+  },
+  {
+   "nombre": "Lentejas",
+   "categoria": "Abarrotes",
+   "claves": [
+    "LENTEJA"
+   ]
+  },
+  {
+   "nombre": "Aceite vegetal",
+   "categoria": "Abarrotes",
+   "claves": [
+    "ACEITE",
+    "NUTRIOLI",
+    "CAPULLO",
+    "1-2-3"
+   ]
+  },
+  {
+   "nombre": "Azúcar",
+   "categoria": "Abarrotes",
+   "claves": [
+    "AZUCAR"
+   ]
+  },
+  {
+   "nombre": "Sal",
+   "categoria": "Abarrotes",
+   "claves": [
+    "SAL"
+   ]
+  },
+  {
+   "nombre": "Harina de maíz",
+   "categoria": "Abarrotes",
+   "claves": [
+    "MASECA",
+    "HARINA"
+   ]
+  },
+  {
+   "nombre": "Sopa de pasta",
+   "categoria": "Abarrotes",
+   "claves": [
+    "SOPA",
+    "FIDEO",
+    "CODITO",
+    "SPAGHETTI",
+    "PASTA"
+   ]
+  },
+  {
+   "nombre": "Atún en lata",
+   "categoria": "Abarrotes",
+   "claves": [
+    "ATUN"
+   ]
+  },
+  {
+   "nombre": "Sardinas",
+   "categoria": "Abarrotes",
+   "claves": [
+    "SARDINA"
+   ]
+  },
+  {
+   "nombre": "Chiles en lata",
+   "categoria": "Abarrotes",
+   "claves": [
+    "COSTENA",
+    "CHILES EN",
+    "CHIPOTLE"
+   ]
+  },
+  {
+   "nombre": "Frijoles refritos",
+   "categoria": "Abarrotes",
+   "claves": [
+    "REFRITO"
+   ]
+  },
+  {
+   "nombre": "Café soluble",
+   "categoria": "Abarrotes",
+   "claves": [
+    "CAFE",
+    "NESCAFE",
+    "LEGAL"
+   ]
+  },
+  {
+   "nombre": "Chocolate en polvo",
+   "categoria": "Abarrotes",
+   "claves": [
+    "CHOCOLATE",
+    "CHOCO MILK",
+    "CHOCOMILK",
+    "ABUELITA",
+    "CAL-C-TOSE"
+   ]
+  },
+  {
+   "nombre": "Cereal",
+   "categoria": "Abarrotes",
+   "claves": [
+    "CEREAL",
+    "ZUCARITAS",
+    "CORN FLAKES",
+    "CHOCO KRISPIS"
+   ]
+  },
+  {
+   "nombre": "Avena",
+   "categoria": "Abarrotes",
+   "claves": [
+    "AVENA"
+   ]
+  },
+  {
+   "nombre": "Galletas",
+   "categoria": "Abarrotes",
+   "claves": [
+    "GALLETA",
+    "EMPERADOR",
+    "MARIAS",
+    "CHOKIS",
+    "PRINCIPE",
+    "OREO"
+   ]
+  },
+  {
+   "nombre": "Mayonesa",
+   "categoria": "Abarrotes",
+   "claves": [
+    "MAYONESA",
+    "MCCORMICK"
+   ]
+  },
+  {
+   "nombre": "Catsup",
+   "categoria": "Abarrotes",
+   "claves": [
+    "CATSUP",
+    "KETCHUP"
+   ]
+  },
+  {
+   "nombre": "Mostaza",
+   "categoria": "Abarrotes",
+   "claves": [
+    "MOSTAZA"
+   ]
+  },
+  {
+   "nombre": "Salsa picante",
+   "categoria": "Abarrotes",
+   "claves": [
+    "SALSA",
+    "VALENTINA",
+    "TAPATIO"
+   ]
+  },
+  {
+   "nombre": "Consomé de pollo",
+   "categoria": "Abarrotes",
+   "claves": [
+    "CONSOME",
+    "KNORR"
+   ]
+  },
+  {
+   "nombre": "Puré de tomate",
+   "categoria": "Abarrotes",
+   "claves": [
+    "PURE"
+   ]
+  },
+  {
+   "nombre": "Tostadas",
+   "categoria": "Abarrotes",
+   "claves": [
+    "TOSTADA"
+   ]
+  },
+  {
+   "nombre": "Botanas",
+   "categoria": "Abarrotes",
+   "claves": [
+    "SABRITAS",
+    "PAPAS FRITAS",
+    "DORITOS",
+    "CHEETOS",
+    "RUFFLES",
+    "TAKIS",
+    "BOTANA",
+    "FRITO"
+   ]
+  },
+  {
+   "nombre": "Cacahuates",
+   "categoria": "Abarrotes",
+   "claves": [
+    "CACAHUATE"
+   ]
+  },
+  {
+   "nombre": "Gelatina",
+   "categoria": "Abarrotes",
+   "claves": [
+    "GELATINA"
+   ]
+  },
+  {
+   "nombre": "Mermelada",
+   "categoria": "Abarrotes",
+   "claves": [
+    "MERMELADA"
+   ]
+  },
+  {
+   "nombre": "Crema de cacahuate",
+   "categoria": "Abarrotes",
+   "claves": [
+    "CREMA DE CACAHUATE"
+   ]
+  },
+  {
+   "nombre": "Miel",
+   "categoria": "Abarrotes",
+   "claves": [
+    "MIEL"
+   ]
+  },
+  {
+   "nombre": "Vinagre",
+   "categoria": "Abarrotes",
+   "claves": [
+    "VINAGRE"
+   ]
+  },
+  {
+   "nombre": "Comida para mascota",
+   "categoria": "Abarrotes",
+   "claves": [
+    "CROQUETAS",
+    "PEDIGREE",
+    "WHISKAS",
+    "DOG CHOW",
+    "CAT CHOW"
+   ]
+  },
+  {
+   "nombre": "Detergente en polvo",
+   "categoria": "Limpieza",
+   "claves": [
+    "DETERGENTE",
+    "ARIEL",
+    "PERSIL",
+    "MAS COLOR",
+    "FOCA",
+    "ROMA",
+    "BOLD"
+   ]
+  },
+  {
+   "nombre": "Suavizante de telas",
+   "categoria": "Limpieza",
+   "claves": [
+    "SUAVITEL",
+    "DOWNY",
+    "SUAVIZANTE"
+   ]
+  },
+  {
+   "nombre": "Cloro",
+   "categoria": "Limpieza",
+   "claves": [
+    "CLORO",
+    "CLORALEX"
+   ]
+  },
+  {
+   "nombre": "Limpiador multiusos",
+   "categoria": "Limpieza",
+   "claves": [
+    "FABULOSO",
+    "PINOL",
+    "LIMPIADOR",
+    "MULTIUSOS",
+    "AJAX",
+    "CIF",
+    "LYSOL",
+    "DESINFECT"
+   ]
+  },
+  {
+   "nombre": "Lavatrastes",
+   "categoria": "Limpieza",
+   "claves": [
+    "AXION",
+    "SALVO",
+    "LAVATRASTES",
+    "TRASTES"
+   ]
+  },
+  {
+   "nombre": "Jabón de barra para ropa",
+   "categoria": "Limpieza",
+   "claves": [
+    "ZOTE",
+    "JABON LAVANDERIA"
+   ]
+  },
+  {
+   "nombre": "Esponjas",
+   "categoria": "Limpieza",
+   "claves": [
+    "ESPONJA",
+    "FIBRA"
+   ]
+  },
+  {
+   "nombre": "Bolsas para basura",
+   "categoria": "Limpieza",
+   "claves": [
+    "BOLSA BASURA",
+    "BOLSAS BASURA",
+    "BOLSA PARA BASURA"
+   ]
+  },
+  {
+   "nombre": "Servilletas",
+   "categoria": "Limpieza",
+   "claves": [
+    "SERVILLETA"
+   ]
+  },
+  {
+   "nombre": "Papel aluminio",
+   "categoria": "Limpieza",
+   "claves": [
+    "ALUMINIO"
+   ]
+  },
+  {
+   "nombre": "Escoba",
+   "categoria": "Limpieza",
+   "claves": [
+    "ESCOBA"
+   ]
+  },
+  {
+   "nombre": "Trapeador",
+   "categoria": "Limpieza",
+   "claves": [
+    "TRAPEADOR",
+    "MECHUDO"
+   ]
+  },
+  {
+   "nombre": "Insecticida",
+   "categoria": "Limpieza",
+   "claves": [
+    "INSECTICIDA",
+    "RAID",
+    "BAYGON"
+   ]
+  },
+  {
+   "nombre": "Vasos desechables",
+   "categoria": "Limpieza",
+   "claves": [
+    "VASO",
+    "PLATOS DESECH",
+    "DESECHABLE"
+   ]
+  },
+  {
+   "nombre": "Papel higiénico",
+   "categoria": "Higiene",
+   "claves": [
+    "PAPEL HIG",
+    "HIGIENICO",
+    "PETALO",
+    "REGIO",
+    "SUAVEL",
+    "KLEENEX COTTONELLE"
+   ]
+  },
+  {
+   "nombre": "Pasta dental",
+   "categoria": "Higiene",
+   "claves": [
+    "PASTA DENT",
+    "CREMA DENT",
+    "COLGATE",
+    "CREST"
+   ]
+  },
+  {
+   "nombre": "Cepillo de dientes",
+   "categoria": "Higiene",
+   "claves": [
+    "CEPILLO DENT",
+    "CEPILLO"
+   ]
+  },
+  {
+   "nombre": "Shampoo",
+   "categoria": "Higiene",
+   "claves": [
+    "SHAMPOO",
+    "CHAMPU",
+    "HEAD",
+    "PANTENE",
+    "SEDAL",
+    "HERBAL"
+   ]
+  },
+  {
+   "nombre": "Acondicionador",
+   "categoria": "Higiene",
+   "claves": [
+    "ACONDICIONADOR"
+   ]
+  },
+  {
+   "nombre": "Jabón de tocador",
+   "categoria": "Higiene",
+   "claves": [
+    "JABON TOC",
+    "DOVE",
+    "PALMOLIVE",
+    "ESCUDO",
+    "ZEST",
+    "PROTEX"
+   ]
+  },
+  {
+   "nombre": "Desodorante",
+   "categoria": "Higiene",
+   "claves": [
+    "DESODORANTE",
+    "REXONA",
+    "AXE",
+    "SPEED STICK",
+    "OLD SPICE",
+    "LADY SPEED"
+   ]
+  },
+  {
+   "nombre": "Toallas femeninas",
+   "categoria": "Higiene",
+   "claves": [
+    "TOALLA FEM",
+    "TOALLAS FEM",
+    "KOTEX",
+    "SABA",
+    "ALWAYS"
+   ]
+  },
+  {
+   "nombre": "Pañales",
+   "categoria": "Higiene",
+   "claves": [
+    "PANAL",
+    "HUGGIES",
+    "KLEEN BEBE",
+    "PAMPERS"
+   ]
+  },
+  {
+   "nombre": "Toallitas húmedas",
+   "categoria": "Higiene",
+   "claves": [
+    "TOALLITAS"
+   ]
+  },
+  {
+   "nombre": "Pañuelos desechables",
+   "categoria": "Higiene",
+   "claves": [
+    "KLEENEX",
+    "PANUELO"
+   ]
+  },
+  {
+   "nombre": "Rastrillo",
+   "categoria": "Higiene",
+   "claves": [
+    "RASTRILLO",
+    "GILLETTE",
+    "BIC"
+   ]
+  },
+  {
+   "nombre": "Crema corporal",
+   "categoria": "Higiene",
+   "claves": [
+    "CREMA CORPORAL",
+    "NIVEA",
+    "LUBRIDERM",
+    "ST IVES"
+   ]
+  },
+  {
+   "nombre": "Hilo dental",
+   "categoria": "Higiene",
+   "claves": [
+    "HILO DENTAL"
+   ]
+  },
+  {
+   "nombre": "Enjuague bucal",
+   "categoria": "Higiene",
+   "claves": [
+    "ENJUAGUE",
+    "LISTERINE"
+   ]
+  }
+ ]
+}
