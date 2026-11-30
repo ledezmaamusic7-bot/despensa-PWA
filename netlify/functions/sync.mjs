@@ -246,6 +246,7 @@ function limpiarGasto(g) {
     tienda: texto(g.tienda, 60),
     fecha: /^\d{4}-\d{2}-\d{2}$/.test(g.fecha) ? g.fecha : '',
     tieneFoto: Boolean(g.tieneFoto),
+    ticketId: texto(g.ticketId, 64) || null,
     eliminado: Boolean(g.eliminado),
     actualizado: Number(g.actualizado) || Date.now()
   };
