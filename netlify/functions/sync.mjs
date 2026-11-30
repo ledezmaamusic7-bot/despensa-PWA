@@ -12,8 +12,16 @@
  *   GET  /api/sync           → { gastos: [...] }   (solo los del usuario que inició sesión)
  *   POST /api/sync           { gastos: [...] }  → fusiona y devuelve la lista completa del usuario
  *
+ *   Administrador (solo cuentas incluidas en la variable ADMIN_USUARIOS):
+ *   GET    /api/admin/usuarios                      → todas las cuentas con su resumen de gastos
+ *   GET    /api/admin/usuarios/<id>/gastos          → gastos de una cuenta
+ *   DELETE /api/admin/usuarios/<id>/gastos/<gasto>  → elimina un gasto (también desaparece del celular de esa persona)
+ *   DELETE /api/admin/usuarios/<id>                 → elimina la cuenta, sus gastos y sus sesiones
+ *
  * Las rutas protegidas piden el encabezado:  Authorization: Bearer <token>
- * Variable de entorno opcional: GOOGLE_CLIENT_ID (activa el botón de Google).
+ * Variables de entorno:
+ *   ADMIN_USUARIOS    usuarios administradores separados por coma (ej. "joyce.zamora")
+ *   GOOGLE_CLIENT_ID  opcional, activa el botón de Google
  */
 import { getStore } from '@netlify/blobs';
 import {
@@ -55,6 +63,14 @@ const publico = (u) => ({
   proveedor: u.proveedor
 });
 
+function esAdmin(registro) {
+  const admins = String(process.env.ADMIN_USUARIOS || '')
+    .split(',').map((x) => x.trim().toLowerCase()).filter(Boolean);
+  if (!registro || !admins.length) return false;
+  return admins.includes(String(registro.usuario || '').toLowerCase()) ||
+         admins.includes(String(registro.email || '').toLowerCase());
+}
+
 /* ---------------- Contraseñas (scrypt + sal) ---------------- */
 
 async function hashear(password, sal = randomBytes(16).toString('hex')) {
@@ -74,7 +90,7 @@ async function crearSesion(usuario) {
   const token = randomBytes(32).toString('hex');
   const expira = Date.now() + DIAS_SESION * 24 * 60 * 60 * 1000;
   await almacen(SESIONES).setJSON(token, { userId: usuario.id, expira });
-  return { token, expira, usuario: publico(usuario) };
+  return { token, expira, usuario: publico(usuario), admin: esAdmin(usuario) };
 }
 
 function tokenDe(req) {
@@ -223,7 +239,7 @@ async function manejarAuth(req, accion) {
     if (!sesion) return error('Sesión no válida.', 401);
     const registro = await usuarios.get(`id/${sesion.userId}`, { type: 'json' });
     if (!registro) return error('Sesión no válida.', 401);
-    return responder({ usuario: publico(registro) });
+    return responder({ usuario: publico(registro), admin: esAdmin(registro) });
   }
 
   if (accion === 'salir' && req.method === 'POST') {
@@ -286,6 +302,85 @@ async function manejarSync(req) {
   return error('Método no permitido.', 405);
 }
 
+/* ---------------- Administrador ---------------- */
+
+async function listarClaves(store, prefijo) {
+  const { blobs } = await store.list({ prefix: prefijo });
+  return blobs.map((b) => b.key);
+}
+
+async function manejarAdmin(req, partes) {
+  const sesion = await sesionDe(req);
+  if (!sesion) return error('Inicia sesión.', 401);
+  const usuarios = almacen(USUARIOS);
+  const yo = await usuarios.get(`id/${sesion.userId}`, { type: 'json' });
+  if (!esAdmin(yo)) return error('Solo el administrador puede ver esto.', 403);
+
+  const datos = almacen(DATOS);
+  const activos = async (id) => ((await datos.get(`gastos/${id}`, { type: 'json' })) ?? []).filter((g) => !g.eliminado);
+
+  // GET /api/admin/usuarios
+  if (partes.length === 1 && partes[0] === 'usuarios' && req.method === 'GET') {
+    const claves = await listarClaves(usuarios, 'id/');
+    const lista = [];
+    for (const clave of claves) {
+      const u = await usuarios.get(clave, { type: 'json' });
+      if (!u) continue;
+      const gastos = await activos(u.id);
+      lista.push({
+        ...publico(u),
+        creado: u.creado || null,
+        admin: esAdmin(u),
+        gastos: gastos.length,
+        totalGastado: Math.round(gastos.reduce((s, g) => s + Number(g.monto || 0), 0) * 100) / 100,
+        ultimoGasto: gastos.reduce((max, g) => (g.fecha && g.fecha > max ? g.fecha : max), '') || null
+      });
+    }
+    lista.sort((a, b) => (b.creado || 0) - (a.creado || 0)); // los más nuevos primero
+    return responder({ usuarios: lista });
+  }
+
+  const id = partes[1];
+  if (partes[0] !== 'usuarios' || !/^[a-f0-9-]{36}$/.test(id || '')) return error('Ruta no encontrada.', 404);
+  const registro = await usuarios.get(`id/${id}`, { type: 'json' });
+  if (!registro) return error('Esa cuenta ya no existe.', 404);
+
+  // GET /api/admin/usuarios/<id>/gastos
+  if (partes.length === 3 && partes[2] === 'gastos' && req.method === 'GET') {
+    const gastos = (await activos(id)).sort((a, b) => (b.fecha || '').localeCompare(a.fecha || '') || b.actualizado - a.actualizado);
+    return responder({ usuario: { ...publico(registro), creado: registro.creado || null }, gastos });
+  }
+
+  // DELETE /api/admin/usuarios/<id>/gastos/<gasto>
+  if (partes.length === 4 && partes[2] === 'gastos' && req.method === 'DELETE') {
+    const clave = `gastos/${id}`;
+    const lista = (await datos.get(clave, { type: 'json' })) ?? [];
+    const gasto = lista.find((g) => g.id === partes[3]);
+    if (!gasto || gasto.eliminado) return error('Ese gasto ya no existe.', 404);
+    gasto.eliminado = true;
+    gasto.actualizado = Date.now(); // al sincronizar, el celular de esa persona también lo borra
+    await datos.setJSON(clave, lista);
+    return responder({ ok: true });
+  }
+
+  // DELETE /api/admin/usuarios/<id>
+  if (partes.length === 2 && req.method === 'DELETE') {
+    if (id === sesion.userId) return error('No puedes eliminar tu propia cuenta desde el panel.', 400);
+    const sesiones = almacen(SESIONES);
+    for (const token of await listarClaves(sesiones, '')) {
+      const s = await sesiones.get(token, { type: 'json' });
+      if (s && s.userId === id) await sesiones.delete(token);
+    }
+    if (registro.usuario) await usuarios.delete(`usuario/${registro.usuario}`);
+    if (registro.googleSub) await usuarios.delete(`google/${registro.googleSub}`);
+    await usuarios.delete(`id/${id}`);
+    await datos.delete(`gastos/${id}`);
+    return responder({ ok: true });
+  }
+
+  return error('Ruta no encontrada.', 404);
+}
+
 /* ---------------- Enrutador ---------------- */
 
 export default async (req) => {
@@ -293,6 +388,7 @@ export default async (req) => {
   try {
     if (ruta === '/api/sync') return await manejarSync(req);
     if (ruta.startsWith('/api/auth/')) return await manejarAuth(req, ruta.slice('/api/auth/'.length));
+    if (ruta.startsWith('/api/admin/')) return await manejarAdmin(req, ruta.slice('/api/admin/'.length).split('/').map(decodeURIComponent));
     return error('Ruta no encontrada.', 404);
   } catch (e) {
     console.error(e);
@@ -300,4 +396,4 @@ export default async (req) => {
   }
 };
 
-export const config = { path: ['/api/sync', '/api/auth/*'] };
+export const config = { path: ['/api/sync', '/api/auth/*', '/api/admin/*'] };
