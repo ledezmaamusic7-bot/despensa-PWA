@@ -5,7 +5,7 @@
   'use strict';
 
   const $ = (sel) => document.querySelector(sel);
-  const APP_VERSION = 'v2.4.0'; // igual que VERSION en sw.js
+  const APP_VERSION = 'v2.5.0'; // igual que VERSION en sw.js
   const dinero = new Intl.NumberFormat('es-MX', { style: 'currency', currency: 'MXN' });
   const fechaCorta = new Intl.DateTimeFormat('es-MX', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
 
@@ -241,7 +241,14 @@
     borrar.className = 'btn-borrar';
     borrar.textContent = 'Eliminar';
     borrar.addEventListener('click', () => eliminarGasto(g));
-    der.append(monto, chip, borrar);
+    der.append(monto, chip);
+    if (g.porSoporte) {
+      const soporte = document.createElement('span');
+      soporte.className = 'chip chip-soporte';
+      soporte.textContent = 'Agregado por soporte';
+      der.append(soporte);
+    }
+    der.append(borrar);
 
     li.append(visual, info, der);
     return li;
@@ -460,7 +467,7 @@
       const resultado = await DespensaTicket.leer(fotoOCR, progresoOCR);
       el.ocrEstado.hidden = true;
       if (!resultado.articulos.length && resultado.total === null) {
-        avisar('No pude leer artículos en el ticket. Toma la foto derecha, con buena luz y que se vea todo el ticket; o llena el gasto a mano.', 6000);
+        avisar('No pude leer artículos en el ticket. Toma la foto derecha y con buena luz, llena el gasto a mano o envía la foto a Soporte y lo agregamos por ti.', 7000);
         return;
       }
       abrirRevision(resultado);

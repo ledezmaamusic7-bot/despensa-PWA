@@ -19,8 +19,14 @@
     form: $('#form-soporte'),
     texto: $('#form-soporte textarea'),
     enviar: $('#form-soporte button[type=submit]'),
-    aviso: $('#soporte-aviso')
+    aviso: $('#soporte-aviso'),
+    inputAdjunto: $('#input-adjunto'),
+    adjunto: $('#soporte-adjunto'),
+    quitarAdjunto: $('#btn-quitar-adjunto')
   };
+
+  let fotoAdjunta = null;            // dataURL de la foto que se va a enviar
+  const fotosCache = new Map();      // id de mensaje → URL local de la foto ya descargada
 
   let opciones = { avisar: () => {}, contexto: async () => null };
   let abierto = false;
@@ -68,16 +74,49 @@
     el.aviso.hidden = !texto;
   }
 
+  // Las fotos piden la sesión, así que se descargan con fetch y se muestran con una URL local
+  async function cargarFoto(mensajeId, img) {
+    if (fotosCache.has(mensajeId)) { img.src = fotosCache.get(mensajeId); return; }
+    try {
+      const sesion = await DespensaDB.leerSesion();
+      const res = await fetch('/api/soporte/foto/' + mensajeId, { headers: { Authorization: 'Bearer ' + sesion.token } });
+      if (!res.ok) return;
+      const url = URL.createObjectURL(await res.blob());
+      fotosCache.set(mensajeId, url);
+      img.src = url;
+    } catch (e) { /* sin internet */ }
+  }
+
+  function verFotoGrande(src) {
+    const modal = document.getElementById('modal-foto');
+    const img = document.getElementById('foto-grande');
+    if (!modal || !src) return;
+    img.src = src;
+    modal.showModal();
+  }
+
   function pintar(mensajes, estado) {
     if (!mensajes.length) {
       const intro = document.createElement('div');
       intro.className = 'burbuja admin';
-      intro.textContent = 'Hola 👋 ¿En qué te ayudamos? Cuéntanos qué pasó: por ejemplo, un ticket que no se leyó bien, un gasto que no se sincroniza o un problema para entrar. Te responderemos aquí mismo.';
+      intro.textContent = 'Hola 👋 ¿En qué te ayudamos? Cuéntanos qué pasó: por ejemplo, un ticket que no se leyó bien, un gasto que no se sincroniza o un problema para entrar. Si es un ticket, adjunta la foto con el botón de la cámara y lo agregamos por ti. Te responderemos aquí mismo.';
       el.mensajes.replaceChildren(intro);
     } else {
       el.mensajes.replaceChildren(...mensajes.map((m) => {
         const div = document.createElement('div');
         div.className = 'burbuja ' + (m.de === 'admin' ? 'admin' : 'usuario');
+        if (m.foto) {
+          const boton = document.createElement('button');
+          boton.type = 'button';
+          boton.className = 'foto-chat';
+          boton.setAttribute('aria-label', 'Ver foto');
+          const img = document.createElement('img');
+          img.alt = 'Foto enviada';
+          boton.append(img);
+          boton.addEventListener('click', () => verFotoGrande(img.src));
+          div.append(boton);
+          cargarFoto(m.id, img);
+        }
         const t = document.createElement('div');
         t.textContent = m.texto;
         const f = document.createElement('span');
@@ -128,15 +167,39 @@
     clearInterval(temporizadorChat);
   });
 
+  function quitarFoto() {
+    fotoAdjunta = null;
+    el.adjunto.hidden = true;
+    el.inputAdjunto.value = '';
+  }
+
+  el.inputAdjunto.addEventListener('change', async () => {
+    const archivo = el.inputAdjunto.files[0];
+    if (!archivo) return;
+    try {
+      const { ocr } = await DespensaCamara.desdeArchivo(archivo); // versión nítida para que se pueda leer el ticket
+      fotoAdjunta = ocr;
+      el.adjunto.querySelector('img').src = ocr;
+      el.adjunto.hidden = false;
+    } catch (err) {
+      avisoChat(err.message);
+    }
+  });
+  el.quitarAdjunto.addEventListener('click', quitarFoto);
+
   el.form.addEventListener('submit', async (e) => {
     e.preventDefault();
     const texto = el.texto.value.trim();
-    if (!texto) return;
+    if (!texto && !fotoAdjunta) { avisoChat('Escribe tu mensaje o adjunta una foto.'); return; }
     el.enviar.disabled = true;
     try {
       const contexto = await opciones.contexto().catch(() => null);
-      const datos = await pedir('/api/soporte', { method: 'POST', body: JSON.stringify({ texto, contexto }) });
+      const datos = await pedir('/api/soporte', {
+        method: 'POST',
+        body: JSON.stringify({ texto, contexto, ...(fotoAdjunta ? { foto: fotoAdjunta } : {}) })
+      });
       el.texto.value = '';
+      quitarFoto();
       pintar(datos.mensajes, datos.estado);
       avisoChat('');
     } catch (err) {

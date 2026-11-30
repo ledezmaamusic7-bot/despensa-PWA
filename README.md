@@ -70,7 +70,9 @@ Las cuentas administradoras se definen en Netlify con la variable de entorno **`
 
 - El botón **Admin** aparece solo para esas cuentas y abre `/admin.html`.
 - Muestra todas las cuentas (las más nuevas primero, con etiqueta **Nuevo** si se registraron esta semana), cuántos gastos tiene cada una y cuánto lleva gastado.
-- Al abrir una cuenta se ven sus gastos; se puede **eliminar un gasto** (también desaparece del celular de esa persona al sincronizar) o **eliminar la cuenta** completa (pide escribir el usuario para confirmar).
+- Al abrir una cuenta se ven sus gastos y se puede:
+  - **Agregar gastos** (uno o varios a la vez) y **Editar** cualquiera. Lo que agrega el administrador aparece en el celular de la persona al sincronizar, con la etiqueta **Agregado por soporte**. Opcionalmente se le avisa por el chat.
+  - **Eliminar un gasto** (también desaparece del celular de esa persona al sincronizar) o **eliminar la cuenta** completa (pide escribir el usuario para confirmar).
 - El servidor revisa el permiso en cada petición (`/api/admin/*`): una cuenta normal recibe "Solo el administrador puede ver esto" aunque abra la página directamente. Las contraseñas nunca se muestran (solo se guarda su hash).
 - La pantalla de inicio de sesión avisa que el administrador puede ver y eliminar los gastos.
 
@@ -81,6 +83,8 @@ Después de agregar o cambiar `ADMIN_USUARIOS`, hay que volver a desplegar (**De
 - Todas las cuentas ven el botón flotante **Soporte**. Abre un chat donde la persona escribe su problema.
 - Cada mensaje llega a la pestaña **Soporte** del panel de administrador, con datos para ayudar: celular y navegador, si tiene la app instalada, cuántos gastos tiene, cuántos faltan por sincronizar y la versión de la app. No se envían fotos ni gastos.
 - El administrador responde desde el panel y puede **marcar el caso como resuelto** (o reabrirlo) y abrir **Ver sus gastos** para revisar la cuenta.
+- La persona puede **adjuntar una foto** (por ejemplo, del ticket que no se leyó). Las fotos se guardan en Netlify Blobs y solo las pueden ver esa persona y el administrador.
+- Desde la foto en el panel, **Leer ticket y agregar a su cuenta** usa el mismo lector (OCR) y abre un editor para revisar los artículos antes de guardarlos.
 - La persona ve la respuesta en su app; el botón muestra un número rojo con las respuestas nuevas y aparece un aviso. La app revisa cada minuto y el chat abierto cada 15 segundos.
 - Se necesita internet para enviar y leer mensajes.
 

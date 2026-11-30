@@ -224,8 +224,18 @@
     </div>
     <div id="soporte-mensajes" class="chat" aria-live="polite"></div>
     <p id="soporte-aviso" class="aviso chat-aviso" hidden></p>
+    <div id="soporte-adjunto" class="chat-adjunto" hidden>
+      <img alt="Foto a enviar">
+      <span>Foto lista para enviar</span>
+      <button type="button" id="btn-quitar-adjunto" class="art-quitar" aria-label="Quitar foto">✕</button>
+    </div>
     <form id="form-soporte" class="chat-form">
-      <textarea name="texto" rows="2" maxlength="1000" required placeholder="Escribe tu mensaje…" aria-label="Mensaje para soporte"></textarea>
+      <label class="btn-adjuntar" title="Adjuntar foto (por ejemplo, de tu ticket)">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>
+        <span class="visualmente-oculto">Adjuntar foto</span>
+        <input id="input-adjunto" type="file" accept="image/*" hidden>
+      </label>
+      <textarea name="texto" rows="2" maxlength="1000" placeholder="Escribe tu mensaje…" aria-label="Mensaje para soporte"></textarea>
       <button type="submit" class="btn btn-primario">Enviar</button>
     </form>
   </dialog>
