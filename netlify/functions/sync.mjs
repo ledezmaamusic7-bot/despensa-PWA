@@ -12,7 +12,16 @@
  *   GET  /api/sync           → { gastos: [...] }   (solo los del usuario que inició sesión)
  *   POST /api/sync           { gastos: [...] }  → fusiona y devuelve la lista completa del usuario
  *
+ *   Soporte (cada usuario con su propia conversación con el administrador):
+ *   GET  /api/soporte          → { mensajes, estado } y marca como leídas las respuestas
+ *   GET  /api/soporte/estado   → { noLeidos }  (para el aviso del botón)
+ *   POST /api/soporte          { texto, contexto } → envía un mensaje al administrador
+ *
  *   Administrador (solo cuentas incluidas en la variable ADMIN_USUARIOS):
+ *   GET    /api/admin/soporte                       → bandeja de conversaciones
+ *   GET    /api/admin/soporte/<id>                  → conversación (la marca como leída)
+ *   POST   /api/admin/soporte/<id>                  { texto } → responder
+ *   POST   /api/admin/soporte/<id>/estado           { estado: 'abierto' | 'resuelto' }
  *   GET    /api/admin/usuarios                      → todas las cuentas con su resumen de gastos
  *   GET    /api/admin/usuarios/<id>/gastos          → gastos de una cuenta
  *   DELETE /api/admin/usuarios/<id>/gastos/<gasto>  → elimina un gasto (también desaparece del celular de esa persona)
@@ -38,6 +47,8 @@ const almacen = (nombre) => getStore({ name: nombre, consistency: 'strong' });
 const USUARIOS = 'despensa-usuarios';
 const SESIONES = 'despensa-sesiones';
 const DATOS = 'despensa';
+const SOPORTE = 'despensa-soporte';
+const MAX_MENSAJES = 300;
 
 /* ---------------- Utilidades ---------------- */
 
@@ -302,6 +313,126 @@ async function manejarSync(req) {
   return error('Método no permitido.', 405);
 }
 
+/* ---------------- Soporte ---------------- */
+
+const hiloVacio = (userId) => ({ userId, mensajes: [], estado: 'abierto', noLeidosAdmin: 0, noLeidosUsuario: 0, actualizado: 0 });
+
+async function leerHilo(userId) {
+  return (await almacen(SOPORTE).get(`hilo/${userId}`, { type: 'json' })) ?? hiloVacio(userId);
+}
+
+async function guardarHilo(hilo) {
+  hilo.mensajes = hilo.mensajes.slice(-MAX_MENSAJES);
+  await almacen(SOPORTE).setJSON(`hilo/${hilo.userId}`, hilo);
+}
+
+function limpiarContexto(c) {
+  if (!c || typeof c !== 'object') return null;
+  return {
+    version: texto(c.version, 20),
+    navegador: texto(c.navegador, 160),
+    instalada: Boolean(c.instalada),
+    enLinea: Boolean(c.enLinea),
+    gastos: Number.isFinite(Number(c.gastos)) ? Number(c.gastos) : null,
+    pendientes: Number.isFinite(Number(c.pendientes)) ? Number(c.pendientes) : null
+  };
+}
+
+const mensajeNuevo = (de, textoMensaje, contexto = null) => ({
+  id: randomUUID(), de, texto: textoMensaje, fecha: Date.now(), ...(contexto ? { contexto } : {})
+});
+
+async function manejarSoporte(req, accion) {
+  const sesion = await sesionDe(req);
+  if (!sesion) return error('Inicia sesión para escribir a soporte.', 401);
+
+  if (accion === 'estado' && req.method === 'GET') {
+    const hilo = await leerHilo(sesion.userId);
+    return responder({ noLeidos: hilo.noLeidosUsuario || 0 });
+  }
+
+  if (accion === '' && req.method === 'GET') {
+    const hilo = await leerHilo(sesion.userId);
+    if (hilo.noLeidosUsuario) { hilo.noLeidosUsuario = 0; await guardarHilo(hilo); }
+    return responder({ mensajes: hilo.mensajes, estado: hilo.estado });
+  }
+
+  if (accion === '' && req.method === 'POST') {
+    const body = await leerJSON(req);
+    const textoMensaje = texto(body?.texto, 1000);
+    if (!textoMensaje) return error('Escribe tu mensaje.', 400);
+    const hilo = await leerHilo(sesion.userId);
+    hilo.mensajes.push(mensajeNuevo('usuario', textoMensaje, limpiarContexto(body.contexto)));
+    hilo.noLeidosAdmin = (hilo.noLeidosAdmin || 0) + 1;
+    hilo.estado = 'abierto';
+    hilo.actualizado = Date.now();
+    await guardarHilo(hilo);
+    return responder({ mensajes: hilo.mensajes, estado: hilo.estado }, 201);
+  }
+
+  return error('Ruta no encontrada.', 404);
+}
+
+async function manejarAdminSoporte(req, partes, usuarios) {
+  // GET /api/admin/soporte  → bandeja
+  if (partes.length === 1 && req.method === 'GET') {
+    const store = almacen(SOPORTE);
+    const { blobs } = await store.list({ prefix: 'hilo/' });
+    const hilos = [];
+    for (const { key } of blobs) {
+      const h = await store.get(key, { type: 'json' });
+      if (!h || !h.mensajes.length) continue;
+      const u = await usuarios.get(`id/${h.userId}`, { type: 'json' });
+      const ultimo = h.mensajes[h.mensajes.length - 1];
+      hilos.push({
+        userId: h.userId,
+        usuario: u ? publico(u) : { id: h.userId, nombre: 'Cuenta eliminada' },
+        estado: h.estado,
+        noLeidos: h.noLeidosAdmin || 0,
+        ultimo: { de: ultimo.de, texto: ultimo.texto.slice(0, 140), fecha: ultimo.fecha },
+        actualizado: h.actualizado
+      });
+    }
+    hilos.sort((a, b) => (b.noLeidos > 0) - (a.noLeidos > 0) || b.actualizado - a.actualizado);
+    return responder({ hilos, noLeidos: hilos.reduce((s, h) => s + h.noLeidos, 0) });
+  }
+
+  const id = partes[1];
+  if (!/^[a-f0-9-]{36}$/.test(id || '')) return error('Ruta no encontrada.', 404);
+  const hilo = await leerHilo(id);
+  const u = await usuarios.get(`id/${id}`, { type: 'json' });
+
+  // GET /api/admin/soporte/<id>
+  if (partes.length === 2 && req.method === 'GET') {
+    if (hilo.noLeidosAdmin) { hilo.noLeidosAdmin = 0; await guardarHilo(hilo); }
+    return responder({ usuario: u ? { ...publico(u), creado: u.creado || null } : null, mensajes: hilo.mensajes, estado: hilo.estado });
+  }
+
+  // POST /api/admin/soporte/<id>  → responder
+  if (partes.length === 2 && req.method === 'POST') {
+    if (!u) return error('Esa cuenta ya no existe.', 404);
+    const body = await leerJSON(req);
+    const textoMensaje = texto(body?.texto, 2000);
+    if (!textoMensaje) return error('Escribe tu respuesta.', 400);
+    hilo.mensajes.push(mensajeNuevo('admin', textoMensaje));
+    hilo.noLeidosUsuario = (hilo.noLeidosUsuario || 0) + 1;
+    hilo.noLeidosAdmin = 0;
+    hilo.actualizado = Date.now();
+    await guardarHilo(hilo);
+    return responder({ mensajes: hilo.mensajes, estado: hilo.estado }, 201);
+  }
+
+  // POST /api/admin/soporte/<id>/estado
+  if (partes.length === 3 && partes[2] === 'estado' && req.method === 'POST') {
+    const body = await leerJSON(req);
+    hilo.estado = body?.estado === 'resuelto' ? 'resuelto' : 'abierto';
+    await guardarHilo(hilo);
+    return responder({ estado: hilo.estado });
+  }
+
+  return error('Ruta no encontrada.', 404);
+}
+
 /* ---------------- Administrador ---------------- */
 
 async function listarClaves(store, prefijo) {
@@ -315,6 +446,8 @@ async function manejarAdmin(req, partes) {
   const usuarios = almacen(USUARIOS);
   const yo = await usuarios.get(`id/${sesion.userId}`, { type: 'json' });
   if (!esAdmin(yo)) return error('Solo el administrador puede ver esto.', 403);
+
+  if (partes[0] === 'soporte') return manejarAdminSoporte(req, partes, usuarios);
 
   const datos = almacen(DATOS);
   const activos = async (id) => ((await datos.get(`gastos/${id}`, { type: 'json' })) ?? []).filter((g) => !g.eliminado);
@@ -375,6 +508,7 @@ async function manejarAdmin(req, partes) {
     if (registro.googleSub) await usuarios.delete(`google/${registro.googleSub}`);
     await usuarios.delete(`id/${id}`);
     await datos.delete(`gastos/${id}`);
+    await almacen(SOPORTE).delete(`hilo/${id}`);
     return responder({ ok: true });
   }
 
@@ -388,6 +522,9 @@ export default async (req) => {
   try {
     if (ruta === '/api/sync') return await manejarSync(req);
     if (ruta.startsWith('/api/auth/')) return await manejarAuth(req, ruta.slice('/api/auth/'.length));
+    if (ruta === '/api/soporte' || ruta.startsWith('/api/soporte/')) {
+      return await manejarSoporte(req, ruta.slice('/api/soporte'.length).replace(/^\//, ''));
+    }
     if (ruta.startsWith('/api/admin/')) return await manejarAdmin(req, ruta.slice('/api/admin/'.length).split('/').map(decodeURIComponent));
     return error('Ruta no encontrada.', 404);
   } catch (e) {
@@ -396,4 +533,4 @@ export default async (req) => {
   }
 };
 
-export const config = { path: ['/api/sync', '/api/auth/*', '/api/admin/*'] };
+export const config = { path: ['/api/sync', '/api/auth/*', '/api/admin/*', '/api/soporte', '/api/soporte/*'] };
