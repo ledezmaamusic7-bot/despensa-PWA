@@ -17,7 +17,7 @@
  *
  * Cambia VERSION cada vez que modifiques archivos de la app para que se actualice la caché.
  */
-const VERSION = 'v2.2.1';
+const VERSION = 'v2.3.0';
 const CACHE_ESTATICO = `despensa-estatico-${VERSION}`;
 const CACHE_DATOS = `despensa-datos-${VERSION}`;
 const CACHE_OCR = 'despensa-ocr-v1'; // motor del lector de tickets (no cambia con cada versión)
@@ -26,6 +26,7 @@ const APP_SHELL = [
   '/',
   '/index.html',
   '/offline.html',
+  '/admin.html',
   '/manifest.json',
   '/css/styles.css',
   '/js/db.js',
@@ -35,6 +36,7 @@ const APP_SHELL = [
   '/js/ticket.js',
   '/js/auth.js',
   '/js/app.js',
+  '/js/admin.js',
   '/icons/icon-192.png',
   '/icons/icon-512.png',
   '/icons/maskable-512.png',

@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="es-MX">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Administrador · Mi Despensa</title>
+  <meta name="theme-color" content="#1F5C42">
+  <meta name="robots" content="noindex">
+  <link rel="manifest" href="/manifest.json">
+  <link rel="icon" type="image/png" sizes="192x192" href="/icons/icon-192.png">
+  <link rel="stylesheet" href="/css/styles.css">
+</head>
+<body>
+  <div id="barra-estado" class="barra-estado" role="status" aria-live="polite">
+    <span class="punto" aria-hidden="true"></span>
+    <span id="estado-texto">Comprobando conexión…</span>
+  </div>
+
+  <header class="encabezado">
+    <div class="marca">
+      <img src="/icons/icon-192.png" alt="" width="40" height="40">
+      <div>
+        <h1>Administrador</h1>
+        <p class="sub">Cuentas y gastos de Mi Despensa</p>
+      </div>
+    </div>
+    <a href="/" class="btn btn-chico btn-claro">← Volver</a>
+  </header>
+
+  <main class="contenedor">
+    <p id="admin-mensaje" class="aviso" hidden></p>
+
+    <!-- Lista de cuentas -->
+    <section id="vista-usuarios" hidden>
+      <div class="tarjeta resumen">
+        <div class="cifras">
+          <div>
+            <span class="etiqueta">Cuentas</span>
+            <strong id="num-usuarios" class="cifra-grande">0</strong>
+          </div>
+          <div>
+            <span class="etiqueta">Nuevas esta semana</span>
+            <strong id="num-nuevos" class="cifra">0</strong>
+            <span id="total-todos" class="nota"></span>
+          </div>
+        </div>
+      </div>
+      <div class="fila-titulo">
+        <h2 class="titulo-seccion">Cuentas registradas</h2>
+        <button id="btn-recargar" class="btn btn-chico btn-claro">Actualizar</button>
+      </div>
+      <ul id="lista-usuarios" class="lista"></ul>
+    </section>
+
+    <!-- Detalle de una cuenta -->
+    <section id="vista-detalle" hidden>
+      <button id="btn-volver" class="btn btn-chico btn-claro">← Todas las cuentas</button>
+      <div class="tarjeta detalle-usuario">
+        <div class="usuario-barra sin-margen">
+          <span id="detalle-inicial" class="inicial"></span>
+          <span class="usuario-texto">
+            <strong id="detalle-nombre"></strong>
+            <span id="detalle-sub" class="nota"></span>
+          </span>
+        </div>
+        <div class="cifras">
+          <div>
+            <span class="etiqueta">Total gastado</span>
+            <strong id="detalle-total" class="cifra-grande">$0.00</strong>
+          </div>
+          <div>
+            <span class="etiqueta">Gastos</span>
+            <strong id="detalle-num" class="cifra">0</strong>
+          </div>
+        </div>
+      </div>
+      <h2 class="titulo-seccion">Gastos</h2>
+      <ul id="lista-gastos-admin" class="lista"></ul>
+      <p id="detalle-vacio" class="vacio" hidden>Esta cuenta no tiene gastos.</p>
+      <button id="btn-eliminar-cuenta" class="btn btn-peligro btn-bloque">Eliminar esta cuenta</button>
+      <p class="nota centro">Se borran la cuenta, todos sus gastos y sus sesiones abiertas. No se puede deshacer.</p>
+    </section>
+  </main>
+
+  <div id="toast" class="toast" role="alert" hidden></div>
+
+  <script src="/js/db.js" defer></script>
+  <script src="/js/admin.js" defer></script>
+</body>
+</html>

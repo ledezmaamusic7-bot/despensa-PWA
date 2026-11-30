@@ -20,6 +20,7 @@ PWA instalable para registrar los gastos del súper desde el celular. Funciona *
 ├── camara.js                  ← sensor nativo: cámara (getUserMedia)
 ├── ticket.js                  ← lector de tickets (OCR con Tesseract.js) y desglose por artículo
 ├── app.js                     ← interfaz
+├── admin.html / admin.js      ← panel de administrador
 ├── catalogo.js                ← autocompletar productos y categoría automática
 ├── catalogo.json              ← catálogo de productos y su categoría (se sirve como /data/catalogo.json)
 └── *.png                      ← íconos (se sirven como /icons/...)
@@ -61,6 +62,18 @@ Los archivos están en la raíz; las reglas de `netlify.toml` hacen que `/css/`,
 4. Cada artículo se guarda como un gasto ligado al ticket (`ticketId`); la foto se guarda una sola vez. También se puede guardar **solo el total** como un único gasto.
 
 La primera lectura necesita internet para descargar el motor y el idioma (unos MB); el service worker los guarda (Cache First) para usarlos después sin conexión.
+
+## Panel de administrador
+
+Las cuentas administradoras se definen en Netlify con la variable de entorno **`ADMIN_USUARIOS`** (usuarios separados por coma; para cuentas de Google, el correo). Ejemplo: `joyce.zamora`.
+
+- El botón **Admin** aparece solo para esas cuentas y abre `/admin.html`.
+- Muestra todas las cuentas (las más nuevas primero, con etiqueta **Nuevo** si se registraron esta semana), cuántos gastos tiene cada una y cuánto lleva gastado.
+- Al abrir una cuenta se ven sus gastos; se puede **eliminar un gasto** (también desaparece del celular de esa persona al sincronizar) o **eliminar la cuenta** completa (pide escribir el usuario para confirmar).
+- El servidor revisa el permiso en cada petición (`/api/admin/*`): una cuenta normal recibe "Solo el administrador puede ver esto" aunque abra la página directamente. Las contraseñas nunca se muestran (solo se guarda su hash).
+- La pantalla de inicio de sesión avisa que el administrador puede ver y eliminar los gastos.
+
+Después de agregar o cambiar `ADMIN_USUARIOS`, hay que volver a desplegar (**Deploys → Trigger deploy**).
 
 ## Activar "Continuar con Google"
 

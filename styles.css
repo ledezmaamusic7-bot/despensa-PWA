@@ -127,6 +127,7 @@ form label.btn { flex-direction: row; margin-bottom: 0; font-size: inherit; gap:
 }
 
 .acciones { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 12px; }
+.acciones .btn { padding: 0 12px; white-space: nowrap; }
 
 /* ---------- Formulario ---------- */
 form label { display: flex; flex-direction: column; gap: 4px; font-size: .85rem; font-weight: 600; margin-bottom: 12px; }
@@ -266,6 +267,19 @@ input:focus, select:focus { outline: 2px solid var(--verde-claro); outline-offse
 .usuario-texto { display: flex; flex-direction: column; min-width: 0; flex: 1; line-height: 1.2; }
 .usuario-texto strong { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .usuario-texto .nota { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* ---------- Administrador ---------- */
+.fila-titulo { display: flex; justify-content: space-between; align-items: center; margin: 8px 0 10px; }
+.fila-titulo .titulo-seccion { margin: 0; }
+.usuario-fila { width: 100%; text-align: left; font: inherit; color: inherit; cursor: pointer; }
+.gasto .icono-cat.inicial-grande { background: var(--verde); color: #fff; font-weight: 700; border-radius: 50%; font-size: 1.1rem; }
+a.btn { text-decoration: none; }
+.chip-nuevo { background: #FBEBC8; color: #7A5410; }
+.btn-peligro { background: #fff; color: var(--rojo); border-color: #E9B8AE; margin-top: 16px; }
+.usuario-barra.sin-margen { padding: 0 0 12px; }
+#btn-volver { margin-bottom: 12px; }
+#btn-admin { text-decoration: none; }
+.login .aviso-privacidad { margin: 14px 0 0; font-size: .78rem; color: var(--gris); }
 
 /* ---------- Toast ---------- */
 .toast {

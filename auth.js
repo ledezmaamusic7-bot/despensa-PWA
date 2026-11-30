@@ -161,6 +161,11 @@
       try {
         const res = await fetch('/api/auth/yo', { headers: { Authorization: 'Bearer ' + sesion.token } });
         if (res.status === 401) sesionExpirada();
+        else if (res.ok) {
+          const datos = await res.json();
+          const btnAdmin = document.getElementById('btn-admin');
+          if (btnAdmin) btnAdmin.hidden = !datos.admin; // el servidor decide quién es administrador
+        }
       } catch (e) { /* sin internet: se sigue trabajando offline */ }
     }
   }
