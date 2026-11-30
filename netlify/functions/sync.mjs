@@ -15,15 +15,19 @@
  *   Soporte (cada usuario con su propia conversación con el administrador):
  *   GET  /api/soporte          → { mensajes, estado } y marca como leídas las respuestas
  *   GET  /api/soporte/estado   → { noLeidos }  (para el aviso del botón)
- *   POST /api/soporte          { texto, contexto } → envía un mensaje al administrador
+ *   POST /api/soporte          { texto, foto?, contexto } → envía un mensaje (con foto opcional) al administrador
+ *   GET  /api/soporte/foto/<mensaje>  → la foto adjunta (solo de tu propia conversación)
  *
  *   Administrador (solo cuentas incluidas en la variable ADMIN_USUARIOS):
  *   GET    /api/admin/soporte                       → bandeja de conversaciones
  *   GET    /api/admin/soporte/<id>                  → conversación (la marca como leída)
  *   POST   /api/admin/soporte/<id>                  { texto } → responder
  *   POST   /api/admin/soporte/<id>/estado           { estado: 'abierto' | 'resuelto' }
+ *   GET    /api/admin/soporte/<id>/foto/<mensaje>   → foto adjunta por esa persona
  *   GET    /api/admin/usuarios                      → todas las cuentas con su resumen de gastos
  *   GET    /api/admin/usuarios/<id>/gastos          → gastos de una cuenta
+ *   POST   /api/admin/usuarios/<id>/gastos          { gastos: [...] } → agrega gastos a esa cuenta
+ *   PUT    /api/admin/usuarios/<id>/gastos/<gasto>  { descripcion, monto, ... } → corrige un gasto
  *   DELETE /api/admin/usuarios/<id>/gastos/<gasto>  → elimina un gasto (también desaparece del celular de esa persona)
  *   DELETE /api/admin/usuarios/<id>                 → elimina la cuenta, sus gastos y sus sesiones
  *
@@ -274,6 +278,7 @@ function limpiarGasto(g) {
     fecha: /^\d{4}-\d{2}-\d{2}$/.test(g.fecha) ? g.fecha : '',
     tieneFoto: Boolean(g.tieneFoto),
     ticketId: texto(g.ticketId, 64) || null,
+    porSoporte: Boolean(g.porSoporte),
     eliminado: Boolean(g.eliminado),
     actualizado: Number(g.actualizado) || Date.now()
   };
@@ -342,6 +347,39 @@ const mensajeNuevo = (de, textoMensaje, contexto = null) => ({
   id: randomUUID(), de, texto: textoMensaje, fecha: Date.now(), ...(contexto ? { contexto } : {})
 });
 
+const FOTOS = 'despensa-soporte-fotos';
+const MAX_FOTO = 3 * 1024 * 1024; // bytes ya decodificados (Netlify acepta hasta 6 MB por petición)
+
+// "data:image/jpeg;base64,...." → { tipo, bytes } o null
+function decodificarFoto(dataUrl) {
+  const m = String(dataUrl || '').match(/^data:(image\/(?:jpeg|png|webp));base64,([A-Za-z0-9+/=]+)$/);
+  if (!m) return null;
+  const bytes = Buffer.from(m[2], 'base64');
+  if (!bytes.length || bytes.length > MAX_FOTO) return null;
+  return { tipo: m[1], bytes };
+}
+
+async function guardarFoto(userId, mensajeId, foto) {
+  const ab = foto.bytes.buffer.slice(foto.bytes.byteOffset, foto.bytes.byteOffset + foto.bytes.byteLength);
+  await almacen(FOTOS).set(`foto/${userId}/${mensajeId}`, ab, { metadata: { tipo: foto.tipo } });
+}
+
+async function responderFoto(userId, mensajeId) {
+  const store = almacen(FOTOS);
+  const clave = `foto/${userId}/${mensajeId}`;
+  const resultado = await store.getWithMetadata(clave, { type: 'arrayBuffer' });
+  if (!resultado || !resultado.data) return error('Foto no encontrada.', 404);
+  return new Response(resultado.data, {
+    headers: { 'Content-Type': resultado.metadata?.tipo || 'image/jpeg', 'Cache-Control': 'private, max-age=86400' }
+  });
+}
+
+async function borrarFotosDe(userId) {
+  const store = almacen(FOTOS);
+  const { blobs } = await store.list({ prefix: `foto/${userId}/` });
+  for (const { key } of blobs) await store.delete(key);
+}
+
 async function manejarSoporte(req, accion) {
   const sesion = await sesionDe(req);
   if (!sesion) return error('Inicia sesión para escribir a soporte.', 401);
@@ -349,6 +387,13 @@ async function manejarSoporte(req, accion) {
   if (accion === 'estado' && req.method === 'GET') {
     const hilo = await leerHilo(sesion.userId);
     return responder({ noLeidos: hilo.noLeidosUsuario || 0 });
+  }
+
+  const fotoRuta = accion.match(/^foto\/([a-f0-9-]{36})$/);
+  if (fotoRuta && req.method === 'GET') {
+    const hilo = await leerHilo(sesion.userId);
+    if (!hilo.mensajes.some((m) => m.id === fotoRuta[1] && m.foto)) return error('Foto no encontrada.', 404);
+    return responderFoto(sesion.userId, fotoRuta[1]);
   }
 
   if (accion === '' && req.method === 'GET') {
@@ -360,9 +405,16 @@ async function manejarSoporte(req, accion) {
   if (accion === '' && req.method === 'POST') {
     const body = await leerJSON(req);
     const textoMensaje = texto(body?.texto, 1000);
-    if (!textoMensaje) return error('Escribe tu mensaje.', 400);
+    const foto = body?.foto ? decodificarFoto(body.foto) : null;
+    if (body?.foto && !foto) return error('La foto no es válida o pesa demasiado (máximo 3 MB).', 400);
+    if (!textoMensaje && !foto) return error('Escribe tu mensaje o adjunta una foto.', 400);
     const hilo = await leerHilo(sesion.userId);
-    hilo.mensajes.push(mensajeNuevo('usuario', textoMensaje, limpiarContexto(body.contexto)));
+    const nuevo = mensajeNuevo('usuario', textoMensaje, limpiarContexto(body.contexto));
+    if (foto) {
+      await guardarFoto(sesion.userId, nuevo.id, foto);
+      nuevo.foto = true;
+    }
+    hilo.mensajes.push(nuevo);
     hilo.noLeidosAdmin = (hilo.noLeidosAdmin || 0) + 1;
     hilo.estado = 'abierto';
     hilo.actualizado = Date.now();
@@ -420,6 +472,12 @@ async function manejarAdminSoporte(req, partes, usuarios) {
     hilo.actualizado = Date.now();
     await guardarHilo(hilo);
     return responder({ mensajes: hilo.mensajes, estado: hilo.estado }, 201);
+  }
+
+  // GET /api/admin/soporte/<id>/foto/<mensaje>
+  if (partes.length === 4 && partes[2] === 'foto' && req.method === 'GET') {
+    if (!hilo.mensajes.some((m) => m.id === partes[3] && m.foto)) return error('Foto no encontrada.', 404);
+    return responderFoto(id, partes[3]);
   }
 
   // POST /api/admin/soporte/<id>/estado
@@ -484,6 +542,48 @@ async function manejarAdmin(req, partes) {
     return responder({ usuario: { ...publico(registro), creado: registro.creado || null }, gastos });
   }
 
+  // POST /api/admin/usuarios/<id>/gastos  → agrega uno o varios gastos
+  if (partes.length === 3 && partes[2] === 'gastos' && req.method === 'POST') {
+    const body = await leerJSON(req);
+    const entrantes = Array.isArray(body?.gastos) ? body.gastos.slice(0, 100) : [];
+    const ahora = Date.now();
+    const nuevos = [];
+    entrantes.forEach((g, i) => {
+      const monto = Math.round(Number(g.monto) * 100) / 100;
+      const descripcion = texto(g.descripcion, 120);
+      if (!descripcion || !(monto > 0)) return;
+      nuevos.push(limpiarGasto({
+        ...g, id: randomUUID(), descripcion, monto,
+        fecha: g.fecha || new Date().toISOString().slice(0, 10),
+        porSoporte: true, eliminado: false, actualizado: ahora + (entrantes.length - i)
+      }));
+    });
+    if (!nuevos.length) return error('Agrega al menos un gasto con descripción y monto.', 400);
+    const clave = `gastos/${id}`;
+    const lista = (await datos.get(clave, { type: 'json' })) ?? [];
+    await datos.setJSON(clave, [...lista, ...nuevos].slice(-MAX_GASTOS));
+    return responder({ agregados: nuevos.length }, 201);
+  }
+
+  // PUT /api/admin/usuarios/<id>/gastos/<gasto>  → corrige un gasto
+  if (partes.length === 4 && partes[2] === 'gastos' && req.method === 'PUT') {
+    const body = await leerJSON(req);
+    const clave = `gastos/${id}`;
+    const lista = (await datos.get(clave, { type: 'json' })) ?? [];
+    const i = lista.findIndex((g) => g.id === partes[3] && !g.eliminado);
+    if (i < 0) return error('Ese gasto ya no existe.', 404);
+    const monto = Math.round(Number(body?.monto) * 100) / 100;
+    const descripcion = texto(body?.descripcion, 120);
+    if (!descripcion || !(monto > 0)) return error('Escribe la descripción y un monto válido.', 400);
+    lista[i] = limpiarGasto({
+      ...lista[i], ...body, id: lista[i].id, descripcion, monto,
+      ticketId: lista[i].ticketId, tieneFoto: lista[i].tieneFoto,
+      porSoporte: true, eliminado: false, actualizado: Date.now()
+    });
+    await datos.setJSON(clave, lista);
+    return responder({ gasto: lista[i] });
+  }
+
   // DELETE /api/admin/usuarios/<id>/gastos/<gasto>
   if (partes.length === 4 && partes[2] === 'gastos' && req.method === 'DELETE') {
     const clave = `gastos/${id}`;
@@ -509,6 +609,7 @@ async function manejarAdmin(req, partes) {
     await usuarios.delete(`id/${id}`);
     await datos.delete(`gastos/${id}`);
     await almacen(SOPORTE).delete(`hilo/${id}`);
+    await borrarFotosDe(id);
     return responder({ ok: true });
   }
 
