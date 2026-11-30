@@ -179,6 +179,14 @@
             <img alt="Foto del ticket">
             <button type="button" id="btn-quitar-foto" class="btn-icono" aria-label="Quitar foto">✕</button>
           </div>
+          <div id="ocr-estado" class="ocr-estado" hidden>
+            <div class="ocr-texto"><span id="ocr-etapa">Leyendo el ticket</span> <span id="ocr-porcentaje"></span></div>
+            <div class="ocr-barra"><span id="ocr-relleno"></span></div>
+          </div>
+          <button type="button" id="btn-leer-ticket" class="btn btn-secundario btn-bloque" hidden>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6M9 16h3"/></svg>
+            Leer ticket y desglosar artículos
+          </button>
         </div>
 
         <button type="submit" class="btn btn-primario btn-bloque">Guardar gasto</button>
@@ -208,6 +216,34 @@
     </div>
   </dialog>
 
+  <!-- Revisión del ticket leído -->
+  <dialog id="modal-ticket" class="modal modal-claro">
+    <div class="ticket-cuerpo">
+      <h2>Revisa tu ticket</h2>
+      <p class="nota">Corrige lo que se haya leído mal. Cada artículo se guarda como un gasto.</p>
+      <div class="fila">
+        <label>Tienda <input id="ticket-tienda" maxlength="60"></label>
+        <label>Fecha <input id="ticket-fecha" type="date"></label>
+      </div>
+      <ul id="ticket-articulos" class="ticket-articulos"></ul>
+      <button type="button" id="btn-agregar-articulo" class="btn btn-claro btn-chico">+ Agregar artículo</button>
+      <div class="ticket-totales">
+        <div><span class="etiqueta">Suma de artículos</span><strong id="ticket-suma">$0.00</strong></div>
+        <div><span class="etiqueta">Total del ticket</span><strong id="ticket-total">—</strong></div>
+      </div>
+      <p id="ticket-aviso" class="aviso" hidden></p>
+      <details class="ticket-texto">
+        <summary>Ver el texto que se leyó</summary>
+        <pre id="ticket-texto"></pre>
+      </details>
+    </div>
+    <div class="modal-acciones ticket-acciones">
+      <button type="button" id="btn-cancelar-ticket" class="btn btn-claro">Cancelar</button>
+      <button type="button" id="btn-solo-total" class="btn btn-claro">Solo el total</button>
+      <button type="button" id="btn-guardar-ticket" class="btn btn-primario">Guardar</button>
+    </div>
+  </dialog>
+
   <!-- Visor de foto -->
   <dialog id="modal-foto" class="modal">
     <img id="foto-grande" alt="Ticket">
@@ -221,6 +257,7 @@
   <script src="/js/db.js" defer></script>
   <script src="/js/sync.js" defer></script>
   <script src="/js/camara.js" defer></script>
+  <script src="/js/ticket.js" defer></script>
   <script src="/js/auth.js" defer></script>
   <script src="/js/app.js" defer></script>
 </body>

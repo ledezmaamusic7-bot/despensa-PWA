@@ -13,8 +13,9 @@
 (function (global) {
   'use strict';
 
-  const DB_VERSION = 1;
+  const DB_VERSION = 2;
   const STORE = 'gastos';
+  const TICKETS = 'tickets';   // { id, foto, tienda, fecha, total } — un ticket puede tener varios gastos
   const META_NOMBRE = 'despensa-meta';
 
   let nombreDB = null;
@@ -92,6 +93,7 @@
       req.onupgradeneeded = () => {
         const db = req.result;
         if (!db.objectStoreNames.contains(STORE)) db.createObjectStore(STORE, { keyPath: 'id' });
+        if (!db.objectStoreNames.contains(TICKETS)) db.createObjectStore(TICKETS, { keyPath: 'id' });
       };
       req.onsuccess = () => resolve(req.result);
       req.onerror = () => { conexion = null; reject(req.error); };
@@ -136,6 +138,20 @@
     await alTerminar(tx);
   }
 
+  async function guardarTicket(ticket) {
+    const db = await abrir();
+    const tx = db.transaction(TICKETS, 'readwrite');
+    tx.objectStore(TICKETS).put(ticket);
+    await alTerminar(tx);
+    return ticket;
+  }
+
+  async function tickets() {
+    const db = await abrir();
+    const lista = await comoPromesa(db.transaction(TICKETS).objectStore(TICKETS).getAll());
+    return new Map(lista.map((t) => [t.id, t]));
+  }
+
   async function pendientes() {
     return (await todos()).filter((g) => g.pendiente);
   }
@@ -143,6 +159,6 @@
   global.DespensaDB = {
     leerSesion, guardarSesion, borrarSesion,
     usar, borrarDatosDe,
-    todos, obtener, guardar, guardarVarios, pendientes
+    todos, obtener, guardar, guardarVarios, pendientes, guardarTicket, tickets
   };
 })(self);

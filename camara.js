@@ -7,8 +7,9 @@
 (function (global) {
   'use strict';
 
-  const ANCHO_MAX = 800;      // px — reduce el tamaño para guardarlo en IndexedDB
+  const ANCHO_MAX = 800;      // px — foto que se guarda en IndexedDB
   const CALIDAD_JPEG = 0.72;
+  const ANCHO_OCR = 1800;     // px — copia más nítida solo para leer el ticket
 
   let stream = null;
   let modo = 'environment';   // cámara trasera por defecto
@@ -37,28 +38,35 @@
     }
   }
 
-  function dibujarReducido(fuente, anchoOrigen, altoOrigen, canvas) {
-    const escala = Math.min(1, ANCHO_MAX / anchoOrigen);
+  function dibujarReducido(fuente, anchoOrigen, altoOrigen, canvas, anchoMax = ANCHO_MAX, calidad = CALIDAD_JPEG) {
+    const escala = Math.min(1, anchoMax / anchoOrigen);
     canvas.width = Math.round(anchoOrigen * escala);
     canvas.height = Math.round(altoOrigen * escala);
     canvas.getContext('2d').drawImage(fuente, 0, 0, canvas.width, canvas.height);
-    return canvas.toDataURL('image/jpeg', CALIDAD_JPEG);
+    return canvas.toDataURL('image/jpeg', calidad);
+  }
+
+  // Devuelve { foto, ocr }: la foto ligera para guardar y una copia nítida para leer el texto.
+  function dosVersiones(fuente, ancho, alto, canvas) {
+    const ocr = dibujarReducido(fuente, ancho, alto, canvas, ANCHO_OCR, 0.92);
+    const foto = dibujarReducido(fuente, ancho, alto, canvas);
+    return { foto, ocr };
   }
 
   // Toma la foto del cuadro actual del video.
   function capturar(video, canvas) {
     if (!video.videoWidth) throw new Error('La cámara aún no está lista.');
-    return dibujarReducido(video, video.videoWidth, video.videoHeight, canvas);
+    return dosVersiones(video, video.videoWidth, video.videoHeight, canvas);
   }
 
-  // Convierte un archivo de imagen (input file) a dataURL reducido.
+  // Convierte un archivo de imagen (input file) en { foto, ocr }.
   function desdeArchivo(archivo) {
     return new Promise((resolve, reject) => {
       const url = URL.createObjectURL(archivo);
       const img = new Image();
       img.onload = () => {
         const canvas = document.createElement('canvas');
-        const data = dibujarReducido(img, img.naturalWidth, img.naturalHeight, canvas);
+        const data = dosVersiones(img, img.naturalWidth, img.naturalHeight, canvas);
         URL.revokeObjectURL(url);
         resolve(data);
       };

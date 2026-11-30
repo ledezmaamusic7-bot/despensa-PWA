@@ -47,12 +47,31 @@
     usuarioInicial: $('#usuario-inicial'),
     usuarioNombre: $('#usuario-nombre'),
     usuarioDetalle: $('#usuario-detalle'),
-    btnSalir: $('#btn-salir')
+    btnSalir: $('#btn-salir'),
+    ocrEstado: $('#ocr-estado'),
+    ocrEtapa: $('#ocr-etapa'),
+    ocrPorcentaje: $('#ocr-porcentaje'),
+    ocrRelleno: $('#ocr-relleno'),
+    btnLeerTicket: $('#btn-leer-ticket'),
+    modalTicket: $('#modal-ticket'),
+    ticketTienda: $('#ticket-tienda'),
+    ticketFecha: $('#ticket-fecha'),
+    ticketArticulos: $('#ticket-articulos'),
+    ticketSuma: $('#ticket-suma'),
+    ticketTotal: $('#ticket-total'),
+    ticketAviso: $('#ticket-aviso'),
+    ticketTexto: $('#ticket-texto'),
+    btnAgregarArticulo: $('#btn-agregar-articulo'),
+    btnGuardarTicket: $('#btn-guardar-ticket'),
+    btnSoloTotal: $('#btn-solo-total'),
+    btnCancelarTicket: $('#btn-cancelar-ticket')
   };
 
   let sesionActual = null; // { token, usuario: { id, nombre, usuario, email, foto, proveedor } }
 
   let fotoActual = null;   // dataURL de la foto del ticket en el formulario
+  let fotoOCR = null;      // copia más nítida de la misma foto, solo para leer el texto
+  let ticketLeido = null;  // resultado del análisis del ticket
   let sincronizando = false;
 
   /* ================= Utilidades ================= */
@@ -165,27 +184,30 @@
 
     // Lista
     el.listaVacia.hidden = gastos.length > 0;
-    el.lista.replaceChildren(...gastos.map(crearItem));
+    const tickets = await DespensaDB.tickets();
+    el.lista.replaceChildren(...gastos.map((g) => crearItem(g, tickets)));
 
     actualizarPendientes();
   }
 
-  function crearItem(g) {
+  function crearItem(g, tickets) {
     const li = document.createElement('li');
     li.className = 'gasto';
+    const ticket = g.ticketId ? tickets.get(g.ticketId) : null;
+    const foto = g.foto || (ticket && ticket.foto);
 
     let visual;
-    if (g.foto) {
+    if (foto) {
       visual = document.createElement('button');
       visual.type = 'button';
       visual.className = 'miniatura';
       visual.setAttribute('aria-label', 'Ver foto del ticket');
       const img = document.createElement('img');
-      img.src = g.foto;
+      img.src = foto;
       img.alt = '';
       visual.append(img);
       visual.addEventListener('click', () => {
-        el.fotoGrande.src = g.foto;
+        el.fotoGrande.src = foto;
         el.modalFoto.showModal();
       });
     } else {
@@ -325,17 +347,24 @@
 
   /* ================= Cámara (sensor nativo) ================= */
 
-  function mostrarFoto(dataUrl) {
-    fotoActual = dataUrl;
-    el.fotoPreview.querySelector('img').src = dataUrl;
+  // `fotos` = { foto, ocr } (ver camara.js). Al tener foto, se lee el ticket automáticamente.
+  function mostrarFoto(fotos) {
+    fotoActual = fotos.foto;
+    fotoOCR = fotos.ocr || fotos.foto;
+    el.fotoPreview.querySelector('img').src = fotoActual;
     el.fotoPreview.hidden = false;
+    el.btnLeerTicket.hidden = false;
+    leerTicket();
   }
 
   function quitarFoto() {
     fotoActual = null;
+    fotoOCR = null;
     el.fotoPreview.hidden = true;
     el.fotoPreview.querySelector('img').removeAttribute('src');
     el.inputFoto.value = '';
+    el.btnLeerTicket.hidden = true;
+    el.ocrEstado.hidden = true;
   }
 
   el.btnQuitarFoto.addEventListener('click', quitarFoto);
@@ -382,6 +411,213 @@
 
   el.modalFoto.addEventListener('click', (e) => {
     if (e.target === el.modalFoto || e.target.hasAttribute('data-cerrar')) el.modalFoto.close();
+  });
+
+  /* ================= Leer ticket (OCR) y desglosar artículos ================= */
+
+  const CATEGORIAS = ['Abarrotes', 'Frutas y verduras', 'Carnes', 'Lácteos', 'Bebidas', 'Limpieza', 'Higiene', 'Otros'];
+  let leyendo = false;
+
+  function progresoOCR(etapa, p) {
+    el.ocrEstado.hidden = false;
+    el.ocrEtapa.textContent = etapa + '…';
+    el.ocrPorcentaje.textContent = Math.round(p * 100) + '%';
+    el.ocrRelleno.style.width = Math.round(p * 100) + '%';
+  }
+
+  async function leerTicket() {
+    if (!fotoOCR || leyendo) return;
+    leyendo = true;
+    el.btnLeerTicket.disabled = true;
+    progresoOCR('Preparando el lector', 0);
+    try {
+      const resultado = await DespensaTicket.leer(fotoOCR, progresoOCR);
+      el.ocrEstado.hidden = true;
+      if (!resultado.articulos.length && resultado.total === null) {
+        avisar('No pude leer artículos en el ticket. Toma la foto derecha, con buena luz y que se vea todo el ticket; o llena el gasto a mano.', 6000);
+        return;
+      }
+      abrirRevision(resultado);
+    } catch (err) {
+      el.ocrEstado.hidden = true;
+      avisar(navigator.onLine ? err.message : 'Para leer tickets necesitas internet la primera vez. La foto quedó adjunta: puedes llenar el gasto a mano.', 6000);
+    } finally {
+      leyendo = false;
+      el.btnLeerTicket.disabled = false;
+    }
+  }
+
+  el.btnLeerTicket.addEventListener('click', leerTicket);
+
+  function filaArticulo(a) {
+    const li = document.createElement('li');
+    li.className = 'articulo' + (a.revisar ? ' revisar' : '');
+
+    const incluir = document.createElement('input');
+    incluir.type = 'checkbox';
+    incluir.checked = true;
+    incluir.className = 'art-incluir';
+    incluir.setAttribute('aria-label', 'Incluir este artículo');
+
+    const nombre = document.createElement('input');
+    nombre.className = 'art-nombre';
+    nombre.value = a.nombre || '';
+    nombre.maxLength = 120;
+    nombre.placeholder = 'Artículo';
+    nombre.setAttribute('aria-label', 'Nombre del artículo');
+
+    const precio = document.createElement('input');
+    precio.className = 'art-precio';
+    precio.type = 'number';
+    precio.step = '0.01';
+    precio.min = '0';
+    precio.inputMode = 'decimal';
+    precio.value = a.precio ? a.precio.toFixed(2) : '';
+    precio.placeholder = '0.00';
+    precio.setAttribute('aria-label', 'Importe');
+
+    const extra = document.createElement('div');
+    extra.className = 'art-extra';
+    const etq = document.createElement('span');
+    etq.textContent = 'Cant.';
+    const cant = document.createElement('input');
+    cant.className = 'art-cant';
+    cant.type = 'number';
+    cant.step = 'any';
+    cant.min = '0';
+    cant.inputMode = 'decimal';
+    cant.value = a.cantidad || 1;
+    cant.setAttribute('aria-label', 'Cantidad');
+    const cat = document.createElement('select');
+    cat.className = 'art-cat';
+    cat.setAttribute('aria-label', 'Categoría');
+    CATEGORIAS.forEach((c) => cat.add(new Option(c, c, false, c === (a.categoria || 'Abarrotes'))));
+    const quitar = document.createElement('button');
+    quitar.type = 'button';
+    quitar.className = 'art-quitar';
+    quitar.textContent = '✕';
+    quitar.setAttribute('aria-label', 'Quitar artículo');
+    quitar.addEventListener('click', () => { li.remove(); actualizarSumaTicket(); });
+    extra.append(etq, cant, cat, quitar);
+
+    li.append(incluir, nombre, precio, extra);
+    if (a.nota) {
+      const nota = document.createElement('p');
+      nota.className = 'art-nota';
+      nota.textContent = '⚠ ' + a.nota;
+      li.append(nota);
+    }
+    incluir.addEventListener('change', () => { li.classList.toggle('excluido', !incluir.checked); actualizarSumaTicket(); });
+    precio.addEventListener('input', () => { li.classList.remove('revisar'); actualizarSumaTicket(); });
+    return li;
+  }
+
+  function articulosDeRevision() {
+    return [...el.ticketArticulos.querySelectorAll('.articulo')]
+      .filter((li) => li.querySelector('.art-incluir').checked)
+      .map((li) => ({
+        nombre: li.querySelector('.art-nombre').value.trim(),
+        precio: Math.round(parseFloat(li.querySelector('.art-precio').value) * 100) / 100,
+        cantidad: parseFloat(li.querySelector('.art-cant').value) || 1,
+        categoria: li.querySelector('.art-cat').value
+      }));
+  }
+
+  function actualizarSumaTicket() {
+    const lista = articulosDeRevision().filter((a) => a.precio > 0);
+    const suma = lista.reduce((s, a) => s + a.precio, 0);
+    el.ticketSuma.textContent = dinero.format(suma);
+    el.btnGuardarTicket.textContent = lista.length === 1 ? 'Guardar 1 artículo' : `Guardar ${lista.length} artículos`;
+    el.btnGuardarTicket.disabled = lista.length === 0;
+
+    const total = ticketLeido && ticketLeido.total;
+    const diferencia = total !== null && total !== undefined ? Math.round((total - suma) * 100) / 100 : null;
+    if (diferencia !== null && Math.abs(diferencia) >= 0.05) {
+      el.ticketAviso.hidden = false;
+      el.ticketAviso.textContent = diferencia > 0
+        ? `Faltan ${dinero.format(diferencia)} para llegar al total. Revisa los precios marcados o agrega algún artículo que no se haya leído.`
+        : `La suma pasa el total por ${dinero.format(-diferencia)}. Revisa los precios o quita algún renglón que no sea artículo.`;
+    } else {
+      el.ticketAviso.hidden = true;
+    }
+  }
+
+  function abrirRevision(r) {
+    ticketLeido = r;
+    el.ticketTienda.value = r.tienda || el.form.tienda.value || '';
+    el.ticketFecha.value = r.fecha || el.form.fecha.value || hoyISO();
+    el.ticketTotal.textContent = r.total !== null ? dinero.format(r.total) : 'No se leyó';
+    el.ticketTexto.textContent = r.texto.trim();
+    const filas = r.articulos.length ? r.articulos : [{ nombre: '', precio: r.total || 0, cantidad: 1, categoria: 'Abarrotes' }];
+    el.ticketArticulos.replaceChildren(...filas.map(filaArticulo));
+    el.btnSoloTotal.hidden = r.total === null;
+    actualizarSumaTicket();
+    el.modalTicket.showModal();
+  }
+
+  el.btnAgregarArticulo.addEventListener('click', () => {
+    const fila = filaArticulo({ nombre: '', precio: 0, cantidad: 1, categoria: 'Abarrotes' });
+    el.ticketArticulos.append(fila);
+    fila.querySelector('.art-nombre').focus();
+    actualizarSumaTicket();
+  });
+
+  el.btnCancelarTicket.addEventListener('click', () => el.modalTicket.close());
+
+  async function guardarDesdeTicket(articulos) {
+    const tienda = el.ticketTienda.value.trim();
+    const fecha = el.ticketFecha.value || hoyISO();
+    const ticketId = nuevoId();
+    const ahora = Date.now();
+
+    await DespensaDB.guardarTicket({
+      id: ticketId, foto: fotoActual, tienda, fecha,
+      total: ticketLeido ? ticketLeido.total : null, creado: ahora
+    });
+    const gastos = articulos.map((a, i) => ({
+      id: nuevoId(),
+      descripcion: (a.cantidad && a.cantidad !== 1 ? `${a.nombre} (x${a.cantidad})` : a.nombre).slice(0, 120),
+      monto: a.precio,
+      categoria: a.categoria,
+      tienda,
+      fecha,
+      ticketId,
+      actualizado: ahora + (articulos.length - i), // así se listan en el orden del ticket
+      pendiente: true
+    }));
+    await DespensaDB.guardarVarios(gastos);
+
+    el.modalTicket.close();
+    vibrar([30, 40, 30]);
+    el.form.reset();
+    el.form.fecha.value = hoyISO();
+    quitarFoto();
+    ticketLeido = null;
+    await render();
+    avisarPestanas();
+    avisar(gastos.length === 1 ? 'Se guardó 1 gasto del ticket.' : `Se guardaron ${gastos.length} artículos del ticket.`);
+    programarSync();
+  }
+
+  el.btnGuardarTicket.addEventListener('click', async () => {
+    const lista = articulosDeRevision();
+    const sinNombre = lista.find((a) => a.precio > 0 && !a.nombre);
+    if (sinNombre) { avisar('Hay un artículo sin nombre. Escríbelo o quítalo.'); return; }
+    const validos = lista.filter((a) => a.nombre && a.precio > 0);
+    if (!validos.length) { avisar('No hay artículos con precio para guardar.'); return; }
+    await guardarDesdeTicket(validos);
+  });
+
+  // Guardar todo el ticket como un solo gasto con el total
+  el.btnSoloTotal.addEventListener('click', async () => {
+    if (!ticketLeido || ticketLeido.total === null) return;
+    const tienda = el.ticketTienda.value.trim();
+    await guardarDesdeTicket([{
+      nombre: tienda ? `Compra en ${tienda}` : 'Compra del súper',
+      precio: ticketLeido.total,
+      cantidad: 1,
+      categoria: 'Abarrotes'
+    }]);
   });
 
   /* ================= Instalación ================= */

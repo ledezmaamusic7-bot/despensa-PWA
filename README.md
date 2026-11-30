@@ -18,6 +18,7 @@ PWA instalable para registrar los gastos del súper desde el celular. Funciona *
 ├── sync.js                    ← carga y sincronización de datos JSON
 ├── auth.js                    ← inicio de sesión (usuario/contraseña y Google)
 ├── camara.js                  ← sensor nativo: cámara (getUserMedia)
+├── ticket.js                  ← lector de tickets (OCR con Tesseract.js) y desglose por artículo
 ├── app.js                     ← interfaz
 ├── gastos.json                ← datos JSON iniciales (se sirve como /data/gastos.json)
 └── *.png                      ← íconos (se sirven como /icons/...)
@@ -37,6 +38,7 @@ Los archivos están en la raíz; las reglas de `netlify.toml` hacen que `/css/`,
 | Botón para cargar datos | **Cargar datos** |
 | Barra de estado online/offline | Barra superior verde/roja con número de gastos sin sincronizar |
 | Cuentas de usuario | Usuario y contraseña, o **Continuar con Google** |
+| Lectura de tickets | Foto del ticket → OCR → un gasto por artículo |
 
 ## Cuentas y privacidad
 
@@ -45,6 +47,15 @@ Los archivos están en la raíz; las reglas de `netlify.toml` hacen que `/css/`,
 - La sesión dura 90 días. Solo se necesita internet para entrar la primera vez; después la app funciona offline.
 - En el celular, cada usuario tiene su propia base de datos. Al presionar **Salir** se borran del celular los gastos de esa cuenta (siguen en la nube).
 - Las respuestas de `/api/` nunca se guardan en la caché del service worker.
+
+## Lectura de tickets
+
+1. Al tomar o elegir la foto del ticket, la app lo lee automáticamente con **Tesseract.js** (OCR en el mismo celular, idioma español).
+2. `ticket.js` analiza el texto: encuentra cada artículo con su importe (incluye cantidades como `2 X 27.50` o `1.250 KG X 32.00`, descuentos, precios a los que el OCR les quitó el punto), el **total**, la **fecha** y la **tienda**, y propone una **categoría** por palabras clave.
+3. Se abre la pantalla **Revisa tu ticket**: se puede corregir nombre, precio, cantidad y categoría, quitar renglones o agregar los que falten. La app compara la suma con el total del ticket y avisa si no cuadran. Los precios dudosos aparecen en amarillo.
+4. Cada artículo se guarda como un gasto ligado al ticket (`ticketId`); la foto se guarda una sola vez. También se puede guardar **solo el total** como un único gasto.
+
+La primera lectura necesita internet para descargar el motor y el idioma (unos MB); el service worker los guarda (Cache First) para usarlos después sin conexión.
 
 ## Activar "Continuar con Google"
 

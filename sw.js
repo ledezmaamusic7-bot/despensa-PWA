@@ -6,6 +6,9 @@
  *      Se sirven al instante desde la caché; si no están, se piden a la red y se guardan.
  *   2) NETWORK FIRST (primero red)  → datos JSON (/data/*.json).
  *
+ * Extra: el motor del lector de tickets (Tesseract.js desde cdn.jsdelivr.net) se guarda con
+ * Cache First en su propia caché, para poder leer tickets sin internet después de la primera vez.
+ *
  * Las peticiones a /api/ (cuentas y gastos de cada usuario) NO se guardan en caché,
  * para que los datos de una cuenta nunca se muestren a otra persona.
  *      Se intenta traer lo más reciente; si no hay internet, se responde con la última copia guardada.
@@ -14,9 +17,10 @@
  *
  * Cambia VERSION cada vez que modifiques archivos de la app para que se actualice la caché.
  */
-const VERSION = 'v2.0.0';
+const VERSION = 'v2.1.0';
 const CACHE_ESTATICO = `despensa-estatico-${VERSION}`;
 const CACHE_DATOS = `despensa-datos-${VERSION}`;
+const CACHE_OCR = 'despensa-ocr-v1'; // motor del lector de tickets (no cambia con cada versión)
 
 const APP_SHELL = [
   '/',
@@ -27,6 +31,7 @@ const APP_SHELL = [
   '/js/db.js',
   '/js/sync.js',
   '/js/camara.js',
+  '/js/ticket.js',
   '/js/auth.js',
   '/js/app.js',
   '/icons/icon-192.png',
@@ -56,7 +61,7 @@ self.addEventListener('activate', (event) => {
     caches.keys()
       .then((claves) => Promise.all(
         claves
-          .filter((k) => k.startsWith('despensa-') && k !== CACHE_ESTATICO && k !== CACHE_DATOS)
+          .filter((k) => k.startsWith('despensa-') && ![CACHE_ESTATICO, CACHE_DATOS, CACHE_OCR].includes(k))
           .map((k) => caches.delete(k))
       ))
       .then(() => self.clients.claim())
@@ -104,6 +109,21 @@ self.addEventListener('fetch', (event) => {
   if (request.method !== 'GET') return;           // los POST de sincronización van directo a la red
 
   const url = new URL(request.url);
+
+  // Motor y datos del lector de tickets (otro dominio): Cache First
+  if (/^(cdn\.jsdelivr\.net|tessdata\.projectnaptha\.com)$/.test(url.hostname)) {
+    event.respondWith(
+      caches.open(CACHE_OCR).then(async (cache) => {
+        const enCache = await cache.match(request);
+        if (enCache) return enCache;
+        const respuesta = await fetch(request);
+        if (respuesta.ok || respuesta.type === 'opaque') cache.put(request, respuesta.clone());
+        return respuesta;
+      })
+    );
+    return;
+  }
+
   if (url.origin !== self.location.origin) return;
 
   // Datos privados de cada cuenta: siempre directo a la red, nunca a la caché.
