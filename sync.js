@@ -70,7 +70,8 @@
     }
     const datos = await res.json();
     await fusionar(datos.gastos);
-    return { enviados: pendientes.length, total: (datos.gastos || []).length };
+    // La nube también guarda los gastos borrados (para borrarlos en tus otros celulares): no se cuentan
+    return { enviados: pendientes.length, total: (datos.gastos || []).filter((g) => !g.eliminado).length };
   }
 
   // Botón "Cargar mis datos": baja los gastos guardados en la cuenta del usuario y los une con los del celular.
