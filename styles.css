@@ -281,9 +281,55 @@ a.btn { text-decoration: none; }
 #btn-admin { text-decoration: none; }
 .login .aviso-privacidad { margin: 14px 0 0; font-size: .78rem; color: var(--gris); }
 
+/* ---------- Soporte ---------- */
+.fab-soporte {
+  position: fixed; right: 16px; bottom: calc(18px + env(safe-area-inset-bottom, 0px)); z-index: 30;
+  display: inline-flex; align-items: center; gap: 8px;
+  min-height: 52px; padding: 0 18px; border: 0; border-radius: 99px;
+  background: var(--verde); color: #fff; font: inherit; font-weight: 700;
+  box-shadow: 0 6px 18px rgba(31, 92, 66, .35); cursor: pointer;
+}
+.fab-soporte svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.fab-soporte:active { transform: scale(.97); }
+.badge {
+  min-width: 20px; height: 20px; padding: 0 6px; border-radius: 99px;
+  background: var(--rojo); color: #fff; font-size: .75rem; font-weight: 700;
+  display: inline-grid; place-items: center;
+}
+.fab-soporte .badge { position: absolute; top: -6px; right: -4px; border: 2px solid var(--crema); }
+.contenedor { padding-bottom: 90px; }
+
+.modal-chat { height: min(86vh, 680px); }
+.modal-chat[open] { display: flex; flex-direction: column; }
+.chat-cab { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; padding: 16px 16px 10px; border-bottom: 1px solid var(--linea); }
+.chat-cab h2 { margin: 0; font-size: 1.2rem; }
+.chat-cab .nota { margin: 2px 0 0; }
+.chat { flex: 1; overflow-y: auto; padding: 14px 12px; display: flex; flex-direction: column; gap: 8px; background: #F2EEE4; }
+.burbuja { max-width: 82%; padding: 9px 12px; border-radius: 14px; font-size: .93rem; white-space: pre-wrap; overflow-wrap: anywhere; box-shadow: 0 1px 1px rgba(0,0,0,.05); }
+.burbuja.usuario { align-self: flex-end; background: var(--verde); color: #fff; border-bottom-right-radius: 4px; }
+.burbuja.admin { align-self: flex-start; background: #fff; color: var(--tinta); border-bottom-left-radius: 4px; }
+.burbuja .hora { display: block; margin-top: 4px; font-size: .7rem; opacity: .7; }
+.burbuja .contexto { display: block; margin-top: 6px; padding-top: 6px; border-top: 1px solid rgba(255,255,255,.3); font-size: .72rem; opacity: .85; }
+.chat-nota { margin: 6px 0 0; }
+.chat-aviso { margin: 8px 12px 0; }
+.chat-form { display: flex; gap: 8px; padding: 10px 12px calc(10px + env(safe-area-inset-bottom, 0px)); border-top: 1px solid var(--linea); background: var(--papel); }
+.chat-form textarea { flex: 1; font: inherit; resize: none; padding: 10px 12px; border: 1px solid var(--linea); border-radius: 12px; min-height: 48px; max-height: 120px; }
+.chat-form textarea:focus { outline: 2px solid var(--verde-claro); border-color: transparent; }
+.chat-form .btn { align-self: flex-end; }
+
+.pestanas-admin { margin: 0 0 16px; }
+.pestanas-admin .badge { margin-left: 4px; }
+.chat-admin { padding: 12px; }
+.chat-admin-acciones { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 10px; }
+.chat-incrustado { max-height: 55vh; min-height: 200px; border-radius: 12px; }
+.chat-admin .chat-form { padding: 10px 0 0; border-top: 0; background: transparent; }
+.hilo-preview { font-size: .85rem; color: var(--gris); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.chip-resuelto { background: var(--verde-suave); color: var(--verde); }
+.chip-abierto { background: #FBEBC8; color: #7A5410; }
+
 /* ---------- Toast ---------- */
 .toast {
-  position: fixed; left: 50%; bottom: calc(20px + env(safe-area-inset-bottom, 0px));
+  position: fixed; left: 50%; bottom: calc(88px + env(safe-area-inset-bottom, 0px));
   transform: translateX(-50%);
   background: var(--tinta); color: #fff;
   padding: 12px 18px; border-radius: 12px; font-size: .9rem;

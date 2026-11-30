@@ -204,7 +204,31 @@
       <p id="lista-vacia" class="vacio">Aún no hay gastos. Registra uno, lee un ticket o toca <strong>Cargar mis datos</strong> si ya tenías gastos en tu cuenta.</p>
     </section>
   </main>
+
+  <!-- Botón de soporte -->
+  <button id="btn-soporte" class="fab-soporte" type="button" hidden>
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z"/><path d="M8 9h8M8 12h5"/></svg>
+    Soporte
+    <span id="soporte-badge" class="badge" hidden></span>
+  </button>
   </div>
+
+  <!-- Chat de soporte -->
+  <dialog id="modal-soporte" class="modal modal-claro modal-chat">
+    <div class="chat-cab">
+      <div>
+        <h2>Soporte</h2>
+        <p class="nota">Escríbenos y te respondemos aquí mismo.</p>
+      </div>
+      <button type="button" id="btn-cerrar-soporte" class="btn btn-chico btn-claro" aria-label="Cerrar">Cerrar</button>
+    </div>
+    <div id="soporte-mensajes" class="chat" aria-live="polite"></div>
+    <p id="soporte-aviso" class="aviso chat-aviso" hidden></p>
+    <form id="form-soporte" class="chat-form">
+      <textarea name="texto" rows="2" maxlength="1000" required placeholder="Escribe tu mensaje…" aria-label="Mensaje para soporte"></textarea>
+      <button type="submit" class="btn btn-primario">Enviar</button>
+    </form>
+  </dialog>
 
   <!-- Modal de cámara -->
   <dialog id="modal-camara" class="modal">
@@ -264,6 +288,7 @@
   <script src="/js/catalogo.js" defer></script>
   <script src="/js/ticket.js" defer></script>
   <script src="/js/auth.js" defer></script>
+  <script src="/js/soporte.js" defer></script>
   <script src="/js/app.js" defer></script>
 </body>
 </html>

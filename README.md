@@ -20,7 +20,8 @@ PWA instalable para registrar los gastos del súper desde el celular. Funciona *
 ├── camara.js                  ← sensor nativo: cámara (getUserMedia)
 ├── ticket.js                  ← lector de tickets (OCR con Tesseract.js) y desglose por artículo
 ├── app.js                     ← interfaz
-├── admin.html / admin.js      ← panel de administrador
+├── admin.html / admin.js      ← panel de administrador (cuentas y bandeja de soporte)
+├── soporte.js                 ← chat de soporte dentro de la app
 ├── catalogo.js                ← autocompletar productos y categoría automática
 ├── catalogo.json              ← catálogo de productos y su categoría (se sirve como /data/catalogo.json)
 └── *.png                      ← íconos (se sirven como /icons/...)
@@ -74,6 +75,14 @@ Las cuentas administradoras se definen en Netlify con la variable de entorno **`
 - La pantalla de inicio de sesión avisa que el administrador puede ver y eliminar los gastos.
 
 Después de agregar o cambiar `ADMIN_USUARIOS`, hay que volver a desplegar (**Deploys → Trigger deploy**).
+
+## Soporte
+
+- Todas las cuentas ven el botón flotante **Soporte**. Abre un chat donde la persona escribe su problema.
+- Cada mensaje llega a la pestaña **Soporte** del panel de administrador, con datos para ayudar: celular y navegador, si tiene la app instalada, cuántos gastos tiene, cuántos faltan por sincronizar y la versión de la app. No se envían fotos ni gastos.
+- El administrador responde desde el panel y puede **marcar el caso como resuelto** (o reabrirlo) y abrir **Ver sus gastos** para revisar la cuenta.
+- La persona ve la respuesta en su app; el botón muestra un número rojo con las respuestas nuevas y aparece un aviso. La app revisa cada minuto y el chat abierto cada 15 segundos.
+- Se necesita internet para enviar y leer mensajes.
 
 ## Activar "Continuar con Google"
 

@@ -28,6 +28,11 @@
   </header>
 
   <main class="contenedor">
+    <div class="pestanas pestanas-admin" role="tablist">
+      <button type="button" role="tab" data-vista="cuentas" aria-selected="true">Cuentas</button>
+      <button type="button" role="tab" data-vista="soporte" aria-selected="false">Soporte <span id="admin-badge" class="badge" hidden></span></button>
+    </div>
+
     <p id="admin-mensaje" class="aviso" hidden></p>
 
     <!-- Lista de cuentas -->
@@ -78,7 +83,40 @@
       <ul id="lista-gastos-admin" class="lista"></ul>
       <p id="detalle-vacio" class="vacio" hidden>Esta cuenta no tiene gastos.</p>
       <button id="btn-eliminar-cuenta" class="btn btn-peligro btn-bloque">Eliminar esta cuenta</button>
-      <p class="nota centro">Se borran la cuenta, todos sus gastos y sus sesiones abiertas. No se puede deshacer.</p>
+      <p class="nota centro">Se borran la cuenta, todos sus gastos, sus mensajes de soporte y sus sesiones abiertas. No se puede deshacer.</p>
+    </section>
+
+    <!-- Bandeja de soporte -->
+    <section id="vista-soporte" hidden>
+      <div class="fila-titulo">
+        <h2 class="titulo-seccion">Mensajes de soporte</h2>
+        <button id="btn-recargar-soporte" class="btn btn-chico btn-claro">Actualizar</button>
+      </div>
+      <ul id="lista-hilos" class="lista"></ul>
+      <p id="soporte-vacio" class="vacio" hidden>Todavía nadie ha escrito a soporte.</p>
+    </section>
+
+    <!-- Conversación -->
+    <section id="vista-chat" hidden>
+      <button id="btn-volver-soporte" class="btn btn-chico btn-claro">← Mensajes</button>
+      <div class="tarjeta chat-admin">
+        <div class="usuario-barra sin-margen">
+          <span id="chat-inicial" class="inicial"></span>
+          <span class="usuario-texto">
+            <strong id="chat-nombre"></strong>
+            <span id="chat-sub" class="nota"></span>
+          </span>
+        </div>
+        <div class="chat-admin-acciones">
+          <button id="btn-ver-gastos" class="btn btn-chico btn-claro">Ver sus gastos</button>
+          <button id="btn-resuelto" class="btn btn-chico btn-secundario">Marcar como resuelto</button>
+        </div>
+        <div id="admin-chat" class="chat chat-incrustado"></div>
+        <form id="form-respuesta" class="chat-form">
+          <textarea name="texto" rows="2" maxlength="2000" required placeholder="Escribe tu respuesta…" aria-label="Respuesta"></textarea>
+          <button type="submit" class="btn btn-primario">Responder</button>
+        </form>
+      </div>
     </section>
   </main>
 

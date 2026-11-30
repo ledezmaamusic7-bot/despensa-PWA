@@ -5,6 +5,7 @@
   'use strict';
 
   const $ = (sel) => document.querySelector(sel);
+  const APP_VERSION = 'v2.4.0'; // igual que VERSION en sw.js
   const dinero = new Intl.NumberFormat('es-MX', { style: 'currency', currency: 'MXN' });
   const fechaCorta = new Intl.DateTimeFormat('es-MX', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
 
@@ -720,6 +721,19 @@
       DespensaDB.usar(sesion.usuario.id);
       mostrarUsuario(sesion.usuario);
       prepararCatalogo();
+
+      // Soporte: se envían datos que ayudan a resolver el problema (sin fotos ni gastos)
+      DespensaSoporte.iniciar({
+        avisar,
+        contexto: async () => ({
+          version: APP_VERSION,
+          navegador: navigator.userAgent,
+          instalada: window.matchMedia('(display-mode: standalone)').matches || Boolean(navigator.standalone),
+          enLinea: navigator.onLine,
+          gastos: (await DespensaDB.todos()).filter((g) => !g.eliminado).length,
+          pendientes: (await DespensaDB.pendientes()).length
+        })
+      });
 
       el.form.fecha.value = hoyISO();
       mostrarUltimaSync();
