@@ -744,3 +744,7 @@ input:focus, select:focus, textarea:focus { outline: 3px solid rgba(59, 130, 246
 [data-tema="oscuro"] .vista > .tarjeta:first-child, [data-tema="oscuro"] #hogar-contenido > .tarjeta:first-child { box-shadow: 0 12px 32px rgba(0, 0, 0, .4); }
 .sugerencias li .btn { flex: none; white-space: nowrap; }
 .encabezado a.btn { white-space: nowrap; flex: none; }
+
+/* Espacio al final para que la barra de pestañas y el botón de Soporte no tapen lo último
+   (va al final para ganarle a ".contenedor { padding: 24px 16px }" de pantallas anchas) */
+#app .contenedor { padding-bottom: calc(160px + env(safe-area-inset-bottom, 0px)); }
