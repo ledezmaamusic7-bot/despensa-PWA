@@ -5,7 +5,7 @@
   'use strict';
 
   const $ = (sel) => document.querySelector(sel);
-  const APP_VERSION = 'v3.0.0'; // igual que VERSION en sw.js
+  const APP_VERSION = 'v3.0.1'; // igual que VERSION en sw.js
   const dinero = new Intl.NumberFormat('es-MX', { style: 'currency', currency: 'MXN' });
   const fechaCorta = new Intl.DateTimeFormat('es-MX', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
 

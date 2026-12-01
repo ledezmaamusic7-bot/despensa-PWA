@@ -323,7 +323,7 @@ input:focus, select:focus, textarea:focus { outline: 3px solid rgba(59, 130, 246
 /* ---------- Usuario ---------- */
 .usuario-barra {
   display: flex; align-items: center; gap: 10px;
-  margin: 16px 0 0; color: #fff;
+  margin-top: 16px; color: #fff;
 }
 .usuario-barra img, .usuario-barra .inicial {
   width: 34px; height: 34px; border-radius: 50%; flex: none; border: 2px solid rgba(255, 255, 255, .5);
