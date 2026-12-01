@@ -103,8 +103,18 @@
         if (!db.objectStoreNames.contains(LISTA)) db.createObjectStore(LISTA, { keyPath: 'id' });
         if (!db.objectStoreNames.contains(EXTRA)) db.createObjectStore(EXTRA);
       };
-      req.onsuccess = () => resolve(req.result);
+      req.onsuccess = () => {
+        const db = req.result;
+        // Si otra ventana (o una versión nueva de la app) necesita actualizar la base de datos,
+        // esta conexión se cierra para no dejarla bloqueada; se vuelve a abrir sola al ocuparla.
+        db.onversionchange = () => { db.close(); conexion = null; };
+        resolve(db);
+      };
       req.onerror = () => { conexion = null; reject(req.error); };
+      // Una ventana vieja de la app sigue abierta con la versión anterior: se avisa en pantalla
+      req.onblocked = () => {
+        try { self.dispatchEvent(new Event('despensa-db-bloqueada')); } catch (e) { /* sin pantalla (service worker) */ }
+      };
     });
     return conexion;
   }

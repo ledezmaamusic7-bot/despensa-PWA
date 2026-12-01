@@ -5,7 +5,7 @@
   'use strict';
 
   const $ = (sel) => document.querySelector(sel);
-  const APP_VERSION = 'v4.0.1'; // igual que VERSION en sw.js
+  const APP_VERSION = 'v4.0.2'; // igual que VERSION en sw.js
   const dinero = new Intl.NumberFormat('es-MX', { style: 'currency', currency: 'MXN' });
   const fechaCorta = new Intl.DateTimeFormat('es-MX', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
 
@@ -131,6 +131,18 @@
   }
 
   let temporizadorToast;
+  // La base de datos no se pudo actualizar porque hay otra ventana vieja de la app abierta
+  window.addEventListener('despensa-db-bloqueada', () => {
+    avisar('Hay otra ventana de TicketeoMex abierta con la versión anterior. Ciérrala por completo (desde las apps recientes) y vuelve a abrir la app.', 12000);
+  });
+  // Si algo falla, se avisa en lugar de quedarse sin responder
+  let errorAvisado = false;
+  window.addEventListener('error', (e) => {
+    if (errorAvisado || !e.filename || !e.filename.includes(location.origin)) return;
+    errorAvisado = true;
+    avisar('Algo falló al cargar la app. Ciérrala por completo y vuelve a abrirla. (' + (e.message || 'error') + ')', 10000);
+  });
+
   function avisar(mensaje, ms = 3200) {
     el.toast.textContent = mensaje;
     el.toast.hidden = false;
@@ -387,7 +399,9 @@
     aplicarTema();
     avisar('Tema ' + NOMBRE_TEMA[siguiente]);
   });
-  consultaOscuro.addEventListener('change', aplicarTema);
+  // (Safari de iPhone viejo solo tiene addListener)
+  if (consultaOscuro.addEventListener) consultaOscuro.addEventListener('change', aplicarTema);
+  else if (consultaOscuro.addListener) consultaOscuro.addListener(aplicarTema);
   aplicarTema();
 
   /* ================= Alertas de presupuesto (notificaciones) ================= */

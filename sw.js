@@ -18,7 +18,7 @@
  *
  * Cambia VERSION cada vez que modifiques archivos de la app para que se actualice la caché.
  */
-const VERSION = 'v4.0.1';
+const VERSION = 'v4.0.2';
 const CACHE_ESTATICO = `ticketeo-estatico-${VERSION}`;
 const CACHE_DATOS = `ticketeo-datos-${VERSION}`;
 const CACHE_OCR = 'despensa-ocr-v1';      // motor del lector de tickets (no cambia con cada versión; se conserva)
