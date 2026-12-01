@@ -1,5 +1,5 @@
 /*
- * Netlify Function: API de TicketeoMex (cuentas, sincronización, presupuestos, soporte y admin).
+ * Netlify Function: API de TicketeoMex (cuentas, sincronización, presupuestos, lista, hogar, soporte y admin).
  * Los datos se guardan en Netlify Blobs.
  *
  *   GET  /api/auth/config    → { google: <Client ID o null> }
@@ -9,8 +9,15 @@
  *   GET  /api/auth/yo        → datos del usuario de la sesión
  *   POST /api/auth/salir     → cierra la sesión
  *
- *   GET  /api/sync           → { gastos: [...], presupuestos: [...] }   (solo los del usuario que inició sesión)
- *   POST /api/sync           { gastos: [...], presupuestos: [...] } → fusiona y devuelve todo lo del usuario
+ *   GET  /api/sync           → { gastos, presupuestos, lista }   (solo los del usuario que inició sesión)
+ *   POST /api/sync           { gastos, presupuestos, lista } → fusiona y devuelve todo lo del usuario
+ *
+ *   Despensa compartida (hogar: varias cuentas con un presupuesto en común):
+ *   GET  /api/hogar                → { hogar, miembros, presupuestos, gastos } (gastos de todos los miembros)
+ *   POST /api/hogar/crear          { nombre }  → crea un hogar y devuelve su código de invitación
+ *   POST /api/hogar/unirse         { codigo }  → entra a un hogar con el código
+ *   POST /api/hogar/salir          → sale del hogar (si era el último miembro, se borra)
+ *   PUT  /api/hogar/presupuesto    { mes, monto } → presupuesto compartido del mes
  *
  *   Soporte (cada usuario con su propia conversación con el administrador):
  *   GET  /api/soporte          → { mensajes, estado } y marca como leídas las respuestas
@@ -278,10 +285,22 @@ function limpiarGasto(g) {
     fecha: /^\d{4}-\d{2}-\d{2}$/.test(g.fecha) ? g.fecha : '',
     tieneFoto: Boolean(g.tieneFoto),
     ticketId: texto(g.ticketId, 64) || null,
+    codigo: /^\d{6,20}$/.test(String(g.codigo || '')) ? String(g.codigo) : null,
     porSoporte: Boolean(g.porSoporte),
     eliminado: Boolean(g.eliminado),
     actualizado: Number(g.actualizado) || Date.now()
   };
+}
+
+// Presupuesto por categoría: { "Carnes": 1500, ... } (máximo 12 categorías)
+function limpiarCategorias(c) {
+  const salida = {};
+  if (!c || typeof c !== 'object') return salida;
+  for (const [nombre, valor] of Object.entries(c).slice(0, 12)) {
+    const monto = Math.round(Number(valor) * 100) / 100;
+    if (texto(nombre, 40) && monto > 0 && monto <= 10000000) salida[texto(nombre, 40)] = monto;
+  }
+  return salida;
 }
 
 const gastoValido = (g) => g && typeof g.id === 'string' && g.id && Number.isFinite(Number(g.monto)) && Number(g.monto) >= 0;
@@ -295,9 +314,11 @@ async function manejarSync(req) {
   const clavePresupuestos = `presupuestos/${sesion.userId}`;
   const actuales = (await store.get(clave, { type: 'json' })) ?? [];
   const presupuestosActuales = (await store.get(clavePresupuestos, { type: 'json' })) ?? [];
+  const claveLista = `lista/${sesion.userId}`;
+  const listaActual = (await store.get(claveLista, { type: 'json' })) ?? [];
 
   if (req.method === 'GET') {
-    return responder({ gastos: actuales, presupuestos: presupuestosActuales, servidor: Date.now() });
+    return responder({ gastos: actuales, presupuestos: presupuestosActuales, lista: listaActual, servidor: Date.now() });
   }
 
   if (req.method === 'POST') {
@@ -324,12 +345,30 @@ async function manejarSync(req) {
       if (!/^\d{4}-\d{2}$/.test(mes) || !(monto >= 0) || monto > 10000000) continue;
       const actualizado = Number(p.actualizado) || Date.now();
       const previo = presMapa.get(mes);
-      if (!previo || actualizado >= (previo.actualizado || 0)) presMapa.set(mes, { mes, monto, actualizado });
+      if (!previo || actualizado >= (previo.actualizado || 0)) presMapa.set(mes, { mes, monto, categorias: limpiarCategorias(p.categorias), actualizado });
     }
     const presupuestos = [...presMapa.values()].sort((a, b) => a.mes.localeCompare(b.mes));
     if (presEntrantes.length) await store.setJSON(clavePresupuestos, presupuestos);
 
-    return responder({ gastos: lista, presupuestos, servidor: Date.now() });
+    // Lista del súper: cada renglón por id, gana el cambio más reciente
+    const listaEntrante = Array.isArray(body.lista) ? body.lista.slice(0, 500) : [];
+    const listaMapa = new Map(listaActual.map((x) => [x.id, x]));
+    for (const x of listaEntrante) {
+      if (!x || typeof x.id !== 'string' || !x.id) continue;
+      const limpio = {
+        id: texto(x.id, 64), nombre: texto(x.nombre, 80), cantidad: texto(x.cantidad, 20),
+        hecho: Boolean(x.hecho), eliminado: Boolean(x.eliminado), actualizado: Number(x.actualizado) || Date.now()
+      };
+      if (!limpio.nombre && !limpio.eliminado) continue;
+      const previo = listaMapa.get(limpio.id);
+      if (!previo || limpio.actualizado >= (previo.actualizado || 0)) listaMapa.set(limpio.id, limpio);
+    }
+    // Los renglones borrados hace más de 60 días ya no hace falta guardarlos
+    const limite = Date.now() - 60 * 24 * 60 * 60 * 1000;
+    const listaFinal = [...listaMapa.values()].filter((x) => !(x.eliminado && x.actualizado < limite)).slice(-500);
+    if (listaEntrante.length) await store.setJSON(claveLista, listaFinal);
+
+    return responder({ gastos: lista, presupuestos, lista: listaFinal, servidor: Date.now() });
   }
 
   return error('Método no permitido.', 405);
@@ -626,9 +665,125 @@ async function manejarAdmin(req, partes) {
     await usuarios.delete(`id/${id}`);
     await datos.delete(`gastos/${id}`);
     await datos.delete(`presupuestos/${id}`);
+    await datos.delete(`lista/${id}`);
+    await sacarDelHogar(datos, id);
     await almacen(SOPORTE).delete(`hilo/${id}`);
     await borrarFotosDe(id);
     return responder({ ok: true });
+  }
+
+  return error('Ruta no encontrada.', 404);
+}
+
+/* ---------------- Despensa compartida (hogar) ---------------- */
+
+const MAX_MIEMBROS = 8;
+const LETRAS_CODIGO = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; // sin 0/O ni 1/I para no confundirse
+
+function codigoNuevo() {
+  const bytes = randomBytes(6);
+  return [...bytes].map((b) => LETRAS_CODIGO[b % LETRAS_CODIGO.length]).join('');
+}
+
+async function hogarDe(datos, userId) {
+  const ref = await datos.get(`hogar-de/${userId}`, { type: 'json' });
+  if (!ref) return null;
+  const hogar = await datos.get(`hogar/${ref.hogarId}`, { type: 'json' });
+  return hogar && hogar.miembros.includes(userId) ? hogar : null;
+}
+
+async function sacarDelHogar(datos, userId) {
+  const hogar = await hogarDe(datos, userId);
+  await datos.delete(`hogar-de/${userId}`);
+  if (!hogar) return;
+  hogar.miembros = hogar.miembros.filter((m) => m !== userId);
+  if (hogar.miembros.length) {
+    await datos.setJSON(`hogar/${hogar.id}`, hogar);
+  } else {
+    await datos.delete(`hogar/${hogar.id}`);
+    await datos.delete(`hogar-codigo/${hogar.codigo}`);
+  }
+}
+
+async function vistaHogar(datos, usuarios, hogar) {
+  const desde = new Date();
+  desde.setMonth(desde.getMonth() - 13);
+  const corte = desde.toISOString().slice(0, 7);
+  const miembros = [];
+  const gastos = [];
+  for (const id of hogar.miembros) {
+    const u = await usuarios.get(`id/${id}`, { type: 'json' });
+    miembros.push({ id, nombre: u ? u.nombre : 'Cuenta eliminada', usuario: u ? u.usuario || u.email : null });
+    const suyos = (await datos.get(`gastos/${id}`, { type: 'json' })) ?? [];
+    for (const g of suyos) {
+      if (g.eliminado || (g.fecha || '').slice(0, 7) < corte) continue;
+      gastos.push({ id: g.id, descripcion: g.descripcion, monto: g.monto, categoria: g.categoria, tienda: g.tienda, fecha: g.fecha, autor: id });
+    }
+  }
+  return {
+    hogar: { id: hogar.id, nombre: hogar.nombre, codigo: hogar.codigo, creado: hogar.creado },
+    miembros,
+    presupuestos: hogar.presupuestos || [],
+    gastos,
+    servidor: Date.now()
+  };
+}
+
+async function manejarHogar(req, accion) {
+  const sesion = await sesionDe(req);
+  if (!sesion) return error('Inicia sesión.', 401);
+  const datos = almacen(DATOS);
+  const usuarios = almacen(USUARIOS);
+  const actual = await hogarDe(datos, sesion.userId);
+
+  if (accion === '' && req.method === 'GET') {
+    if (!actual) return responder({ hogar: null });
+    return responder(await vistaHogar(datos, usuarios, actual));
+  }
+
+  if (accion === 'crear' && req.method === 'POST') {
+    if (actual) return error('Ya perteneces a un hogar. Sal de él para crear otro.', 409);
+    const body = (await leerJSON(req)) || {};
+    const nombre = texto(body.nombre, 40) || 'Mi hogar';
+    let codigo = codigoNuevo();
+    while (await datos.get(`hogar-codigo/${codigo}`)) codigo = codigoNuevo();
+    const hogar = { id: randomUUID(), nombre, codigo, creador: sesion.userId, miembros: [sesion.userId], presupuestos: [], creado: Date.now() };
+    await datos.setJSON(`hogar/${hogar.id}`, hogar);
+    await datos.setJSON(`hogar-codigo/${codigo}`, { hogarId: hogar.id });
+    await datos.setJSON(`hogar-de/${sesion.userId}`, { hogarId: hogar.id });
+    return responder(await vistaHogar(datos, usuarios, hogar));
+  }
+
+  if (accion === 'unirse' && req.method === 'POST') {
+    if (actual) return error('Ya perteneces a un hogar. Sal de él para unirte a otro.', 409);
+    const body = (await leerJSON(req)) || {};
+    const codigo = texto(body.codigo, 12).toUpperCase().replace(/[^A-Z0-9]/g, '');
+    const ref = codigo.length === 6 ? await datos.get(`hogar-codigo/${codigo}`, { type: 'json' }) : null;
+    const hogar = ref ? await datos.get(`hogar/${ref.hogarId}`, { type: 'json' }) : null;
+    if (!hogar) return error('No existe un hogar con ese código. Revísalo e intenta de nuevo.', 404);
+    if (hogar.miembros.length >= MAX_MIEMBROS) return error(`Ese hogar ya tiene ${MAX_MIEMBROS} miembros.`, 409);
+    hogar.miembros.push(sesion.userId);
+    await datos.setJSON(`hogar/${hogar.id}`, hogar);
+    await datos.setJSON(`hogar-de/${sesion.userId}`, { hogarId: hogar.id });
+    return responder(await vistaHogar(datos, usuarios, hogar));
+  }
+
+  if (accion === 'salir' && req.method === 'POST') {
+    await sacarDelHogar(datos, sesion.userId);
+    return responder({ hogar: null });
+  }
+
+  if (accion === 'presupuesto' && req.method === 'PUT') {
+    if (!actual) return error('No perteneces a ningún hogar.', 404);
+    const body = (await leerJSON(req)) || {};
+    const mes = texto(body.mes, 7);
+    const monto = Math.round(Number(body.monto) * 100) / 100;
+    if (!/^\d{4}-\d{2}$/.test(mes) || !(monto > 0) || monto > 10000000) return error('Presupuesto inválido.', 400);
+    const lista = (actual.presupuestos || []).filter((p) => p.mes !== mes);
+    lista.push({ mes, monto, por: sesion.userId, actualizado: Date.now() });
+    actual.presupuestos = lista.sort((a, b) => a.mes.localeCompare(b.mes)).slice(-36);
+    await datos.setJSON(`hogar/${actual.id}`, actual);
+    return responder(await vistaHogar(datos, usuarios, actual));
   }
 
   return error('Ruta no encontrada.', 404);
@@ -644,6 +799,9 @@ export default async (req) => {
     if (ruta === '/api/soporte' || ruta.startsWith('/api/soporte/')) {
       return await manejarSoporte(req, ruta.slice('/api/soporte'.length).replace(/^\//, ''));
     }
+    if (ruta === '/api/hogar' || ruta.startsWith('/api/hogar/')) {
+      return await manejarHogar(req, ruta.slice('/api/hogar'.length).replace(/^\//, ''));
+    }
     if (ruta.startsWith('/api/admin/')) return await manejarAdmin(req, ruta.slice('/api/admin/'.length).split('/').map(decodeURIComponent));
     return error('Ruta no encontrada.', 404);
   } catch (e) {
@@ -652,4 +810,4 @@ export default async (req) => {
   }
 };
 
-export const config = { path: ['/api/sync', '/api/auth/*', '/api/admin/*', '/api/soporte', '/api/soporte/*'] };
+export const config = { path: ['/api/sync', '/api/auth/*', '/api/admin/*', '/api/soporte', '/api/soporte/*', '/api/hogar', '/api/hogar/*'] };
