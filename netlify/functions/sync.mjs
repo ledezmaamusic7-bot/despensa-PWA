@@ -1,5 +1,5 @@
 /*
- * Netlify Function: API de Mi Despensa (cuentas + sincronización).
+ * Netlify Function: API de TicketeoMex (cuentas, sincronización, presupuestos, soporte y admin).
  * Los datos se guardan en Netlify Blobs.
  *
  *   GET  /api/auth/config    → { google: <Client ID o null> }
@@ -9,8 +9,8 @@
  *   GET  /api/auth/yo        → datos del usuario de la sesión
  *   POST /api/auth/salir     → cierra la sesión
  *
- *   GET  /api/sync           → { gastos: [...] }   (solo los del usuario que inició sesión)
- *   POST /api/sync           { gastos: [...] }  → fusiona y devuelve la lista completa del usuario
+ *   GET  /api/sync           → { gastos: [...], presupuestos: [...] }   (solo los del usuario que inició sesión)
+ *   POST /api/sync           { gastos: [...], presupuestos: [...] } → fusiona y devuelve todo lo del usuario
  *
  *   Soporte (cada usuario con su propia conversación con el administrador):
  *   GET  /api/soporte          → { mensajes, estado } y marca como leídas las respuestas
@@ -284,7 +284,7 @@ function limpiarGasto(g) {
   };
 }
 
-const gastoValido = (g) => g && typeof g.id === 'string' && g.id && Number.isFinite(Number(g.monto));
+const gastoValido = (g) => g && typeof g.id === 'string' && g.id && Number.isFinite(Number(g.monto)) && Number(g.monto) >= 0;
 
 async function manejarSync(req) {
   const sesion = await sesionDe(req);
@@ -292,10 +292,12 @@ async function manejarSync(req) {
 
   const store = almacen(DATOS);
   const clave = `gastos/${sesion.userId}`;
+  const clavePresupuestos = `presupuestos/${sesion.userId}`;
   const actuales = (await store.get(clave, { type: 'json' })) ?? [];
+  const presupuestosActuales = (await store.get(clavePresupuestos, { type: 'json' })) ?? [];
 
   if (req.method === 'GET') {
-    return responder({ gastos: actuales, servidor: Date.now() });
+    return responder({ gastos: actuales, presupuestos: presupuestosActuales, servidor: Date.now() });
   }
 
   if (req.method === 'POST') {
@@ -312,7 +314,22 @@ async function manejarSync(req) {
     }
     const lista = [...mapa.values()].slice(-MAX_GASTOS);
     if (entrantes.length) await store.setJSON(clave, lista);
-    return responder({ gastos: lista, servidor: Date.now() });
+
+    // Presupuesto mensual: uno por mes, gana el cambio más reciente
+    const presEntrantes = Array.isArray(body.presupuestos) ? body.presupuestos.slice(0, 120) : [];
+    const presMapa = new Map(presupuestosActuales.map((p) => [p.mes, p]));
+    for (const p of presEntrantes) {
+      const mes = texto(p?.mes, 7);
+      const monto = Math.round(Number(p?.monto) * 100) / 100;
+      if (!/^\d{4}-\d{2}$/.test(mes) || !(monto >= 0) || monto > 10000000) continue;
+      const actualizado = Number(p.actualizado) || Date.now();
+      const previo = presMapa.get(mes);
+      if (!previo || actualizado >= (previo.actualizado || 0)) presMapa.set(mes, { mes, monto, actualizado });
+    }
+    const presupuestos = [...presMapa.values()].sort((a, b) => a.mes.localeCompare(b.mes));
+    if (presEntrantes.length) await store.setJSON(clavePresupuestos, presupuestos);
+
+    return responder({ gastos: lista, presupuestos, servidor: Date.now() });
   }
 
   return error('Método no permitido.', 405);
@@ -608,6 +625,7 @@ async function manejarAdmin(req, partes) {
     if (registro.googleSub) await usuarios.delete(`google/${registro.googleSub}`);
     await usuarios.delete(`id/${id}`);
     await datos.delete(`gastos/${id}`);
+    await datos.delete(`presupuestos/${id}`);
     await almacen(SOPORTE).delete(`hilo/${id}`);
     await borrarFotosDe(id);
     return responder({ ok: true });
