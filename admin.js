@@ -1,5 +1,5 @@
 /*
- * admin.js — Panel de administrador de Mi Despensa.
+ * admin.js — Panel de administrador de TicketeoMex.
  * Solo funciona para las cuentas que estén en la variable ADMIN_USUARIOS de Netlify:
  * el servidor revisa el permiso en cada petición, así que nadie más puede usarlo.
  */

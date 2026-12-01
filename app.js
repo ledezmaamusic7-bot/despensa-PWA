@@ -1,11 +1,11 @@
 /*
- * app.js — Lógica de la interfaz de Mi Despensa.
+ * app.js — Lógica de la interfaz de TicketeoMex.
  */
 (function () {
   'use strict';
 
   const $ = (sel) => document.querySelector(sel);
-  const APP_VERSION = 'v2.5.0'; // igual que VERSION en sw.js
+  const APP_VERSION = 'v3.0.0'; // igual que VERSION en sw.js
   const dinero = new Intl.NumberFormat('es-MX', { style: 'currency', currency: 'MXN' });
   const fechaCorta = new Intl.DateTimeFormat('es-MX', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
 
@@ -24,6 +24,20 @@
     totalGeneral: $('#total-general'),
     numGastos: $('#num-gastos'),
     categorias: $('#categorias'),
+    mesActual: $('#mes-actual'),
+    btnEditarPres: $('#btn-editar-presupuesto'),
+    presVacio: $('#presupuesto-vacio'),
+    presDatos: $('#presupuesto-datos'),
+    restanteEtiqueta: $('#restante-etiqueta'),
+    restante: $('#restante'),
+    medidor: $('#medidor'),
+    gastadoMes: $('#gastado-mes'),
+    presMonto: $('#presupuesto-monto'),
+    porcentaje: $('#porcentaje'),
+    porDia: $('#por-dia'),
+    formPres: $('#form-presupuesto'),
+    btnCancelarPres: $('#btn-cancelar-presupuesto'),
+    btnReporte: $('#btn-reporte'),
     btnCargar: $('#btn-cargar'),
     btnSync: $('#btn-sync'),
     infoSync: $('#info-sync'),
@@ -109,8 +123,13 @@
     el.estadoTexto.textContent = enLinea ? 'En línea' : 'Sin conexión · modo offline';
   }
 
+  // Gastos + presupuestos que aún no suben a la nube
+  async function contarPendientes() {
+    return (await DespensaDB.pendientes()).length + (await DespensaDB.presupuestosPendientes()).length;
+  }
+
   async function actualizarPendientes() {
-    const n = (await DespensaDB.pendientes()).length;
+    const n = await contarPendientes();
     el.estadoPendientes.hidden = n === 0;
     el.estadoPendientes.textContent = n === 1 ? '1 sin sincronizar' : `${n} sin sincronizar`;
   }
@@ -129,7 +148,7 @@
     sincronizarAhora({ silencioso: true });
     // La red a veces tarda unos segundos en estar lista: segundo intento.
     setTimeout(async () => {
-      if ((await DespensaDB.pendientes()).length) sincronizarAhora({ silencioso: true });
+      if (await contarPendientes()) sincronizarAhora({ silencioso: true });
     }, 4000);
   });
 
@@ -162,9 +181,13 @@
     el.totalGeneral.textContent = dinero.format(total);
     el.numGastos.textContent = gastos.length === 1 ? '1 gasto' : `${gastos.length} gastos`;
 
-    // Por categoría
+    // Presupuesto del mes
+    await renderPresupuesto(mes, totalMes);
+
+    // Por categoría (solo este mes)
     const porCat = {};
-    gastos.forEach((g) => { porCat[g.categoria] = (porCat[g.categoria] || 0) + Number(g.monto || 0); });
+    gastos.filter((g) => (g.fecha || '').startsWith(mes))
+      .forEach((g) => { porCat[g.categoria] = (porCat[g.categoria] || 0) + Number(g.monto || 0); });
     const top = Object.entries(porCat).sort((a, b) => b[1] - a[1]).slice(0, 5);
     el.categorias.replaceChildren(...top.map(([cat, monto]) => {
       const fila = document.createElement('div');
@@ -177,7 +200,7 @@
       const barra = document.createElement('div');
       barra.className = 'barra';
       const relleno = document.createElement('span');
-      relleno.style.width = (total ? (monto / total) * 100 : 0).toFixed(1) + '%';
+      relleno.style.width = (totalMes ? (monto / totalMes) * 100 : 0).toFixed(1) + '%';
       barra.append(relleno);
       fila.append(nombre, m, barra);
       return fila;
@@ -190,6 +213,97 @@
 
     actualizarPendientes();
   }
+
+  /* ================= Presupuesto del mes ================= */
+
+  const nombreMes = (mes) => {
+    const [a, m] = mes.split('-').map(Number);
+    return new Date(Date.UTC(a, m - 1, 1)).toLocaleDateString('es-MX', { month: 'long', timeZone: 'UTC' });
+  };
+  let editandoPresupuesto = false;
+
+  async function renderPresupuesto(mes, gastado) {
+    el.mesActual.textContent = nombreMes(mes);
+    const p = await DespensaDB.obtenerPresupuesto(mes);
+    const tiene = Boolean(p && p.monto > 0);
+
+    el.presVacio.hidden = tiene || editandoPresupuesto;
+    el.presDatos.hidden = !tiene || editandoPresupuesto;
+    el.formPres.hidden = tiene && !editandoPresupuesto;
+    el.btnEditarPres.hidden = !tiene || editandoPresupuesto;
+    el.btnCancelarPres.hidden = !tiene;
+
+    if (!tiene) {
+      // Sugiere el presupuesto del mes anterior más reciente
+      if (!editandoPresupuesto && !el.formPres.monto.value) {
+        const anteriores = [...(await DespensaDB.presupuestos()).values()]
+          .filter((x) => x.mes < mes && x.monto > 0).sort((a, b) => b.mes.localeCompare(a.mes));
+        if (anteriores[0]) el.formPres.monto.value = anteriores[0].monto;
+      }
+      return;
+    }
+
+    const restante = p.monto - gastado;
+    const pct = (gastado / p.monto) * 100;
+    const estado = pct > 100 ? 'excedido' : pct >= 80 ? 'alerta' : '';
+
+    el.restanteEtiqueta.textContent = restante < 0 ? 'Te pasaste por' : 'Te quedan';
+    el.restante.textContent = dinero.format(Math.abs(restante));
+    el.restante.classList.toggle('excedido', restante < 0);
+    el.medidor.className = 'medidor' + (estado ? ' ' + estado : '');
+    el.medidor.firstElementChild.style.width = Math.min(pct, 100).toFixed(1) + '%';
+    el.medidor.setAttribute('aria-valuenow', String(Math.round(Math.min(pct, 100))));
+    el.gastadoMes.textContent = dinero.format(gastado);
+    el.presMonto.textContent = dinero.format(p.monto);
+    el.porcentaje.textContent = Math.round(pct) + '%';
+
+    // Cuánto puedes gastar por día lo que resta del mes (incluye hoy)
+    const hoy = hoyISO();
+    const [a, m, d] = hoy.split('-').map(Number);
+    const diasMes = new Date(Date.UTC(a, m, 0)).getUTCDate();
+    const diasRestantes = diasMes - d + 1;
+    el.porDia.className = 'por-dia' + (estado ? ' ' + estado : '');
+    if (restante < 0) {
+      el.porDia.textContent = 'Superaste tu presupuesto. Revisa en qué se fue en tu estado de cuenta.';
+    } else if (estado === 'alerta') {
+      el.porDia.textContent = `Ya usaste el ${Math.round(pct)}%. Te quedan ${dinero.format(restante / diasRestantes)} por día (${diasRestantes} ${diasRestantes === 1 ? 'día' : 'días'}).`;
+    } else {
+      el.porDia.textContent = `Puedes gastar ${dinero.format(restante / diasRestantes)} por día los ${diasRestantes} ${diasRestantes === 1 ? 'día que queda' : 'días que quedan'} del mes.`;
+    }
+  }
+
+  el.btnEditarPres.addEventListener('click', async () => {
+    const p = await DespensaDB.obtenerPresupuesto(hoyISO().slice(0, 7));
+    editandoPresupuesto = true;
+    el.formPres.monto.value = p ? p.monto : '';
+    await render();
+    el.formPres.monto.focus();
+    el.formPres.monto.select();
+  });
+
+  el.btnCancelarPres.addEventListener('click', () => {
+    editandoPresupuesto = false;
+    render();
+  });
+
+  el.formPres.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const monto = Math.round(Number(el.formPres.monto.value) * 100) / 100;
+    if (!(monto > 0) || monto > 10000000) {
+      avisar('Escribe un presupuesto válido en pesos.');
+      return;
+    }
+    const mes = hoyISO().slice(0, 7);
+    await DespensaDB.guardarPresupuestos([{ mes, monto, actualizado: Date.now(), pendiente: true }]);
+    editandoPresupuesto = false;
+    el.formPres.monto.value = '';
+    await render();
+    avisar(`Presupuesto de ${nombreMes(mes)}: ${dinero.format(monto)}`);
+    avisarPestanas();
+    programarSync();
+  });
+
+  el.btnReporte.addEventListener('click', () => DespensaReporte.abrir(hoyISO().slice(0, 7)));
 
   function crearItem(g, tickets) {
     const li = document.createElement('li');
@@ -351,7 +465,7 @@
       avisar(r.registros
         ? `Se cargaron ${r.registros} gasto(s) de tu cuenta.`
         : `Tus datos ya estaban al día (${r.total} gasto(s) en tu cuenta).`);
-      if (await DespensaDB.pendientes().then((p) => p.length)) programarSync();
+      if (await contarPendientes()) programarSync();
     } catch (err) {
       if (err.sinSesion) DespensaAuth.sesionExpirada();
       else avisar(err.message);
@@ -738,7 +852,7 @@
           instalada: window.matchMedia('(display-mode: standalone)').matches || Boolean(navigator.standalone),
           enLinea: navigator.onLine,
           gastos: (await DespensaDB.todos()).filter((g) => !g.eliminado).length,
-          pendientes: (await DespensaDB.pendientes()).length
+          pendientes: await contarPendientes()
         })
       });
 
@@ -749,15 +863,15 @@
 
       // Reintento periódico por si quedaron pendientes (navegadores sin Background Sync).
       setInterval(async () => {
-        if (navigator.onLine && !sincronizando && (await DespensaDB.pendientes()).length) {
+        if (navigator.onLine && !sincronizando && (await contarPendientes())) {
           sincronizarAhora({ silencioso: true });
         }
       }, 60000);
 
-      // Acceso directo del manifest: /?accion=nuevo
-      if (new URLSearchParams(location.search).get('accion') === 'nuevo') {
-        el.form.descripcion.focus();
-      }
+      // Accesos directos del manifest: /?accion=nuevo y /?accion=reporte
+      const accion = new URLSearchParams(location.search).get('accion');
+      if (accion === 'nuevo') el.form.descripcion.focus();
+      if (accion === 'reporte') DespensaReporte.abrir(hoyISO().slice(0, 7));
     }
   });
 })();

@@ -1,5 +1,5 @@
 /*
- * db.js — Almacenamiento local con IndexedDB.
+ * db.js — Almacenamiento local con IndexedDB (TicketeoMex).
  * Se usa desde la página Y desde el service worker (importScripts),
  * por eso es un script clásico que expone `DespensaDB` en el ámbito global.
  *
@@ -13,9 +13,10 @@
 (function (global) {
   'use strict';
 
-  const DB_VERSION = 2;
+  const DB_VERSION = 3;
   const STORE = 'gastos';
   const TICKETS = 'tickets';   // { id, foto, tienda, fecha, total } — un ticket puede tener varios gastos
+  const PRESUPUESTOS = 'presupuestos'; // { mes: 'AAAA-MM', monto, actualizado, pendiente }
   const META_NOMBRE = 'despensa-meta';
 
   let nombreDB = null;
@@ -94,6 +95,7 @@
         const db = req.result;
         if (!db.objectStoreNames.contains(STORE)) db.createObjectStore(STORE, { keyPath: 'id' });
         if (!db.objectStoreNames.contains(TICKETS)) db.createObjectStore(TICKETS, { keyPath: 'id' });
+        if (!db.objectStoreNames.contains(PRESUPUESTOS)) db.createObjectStore(PRESUPUESTOS, { keyPath: 'mes' });
       };
       req.onsuccess = () => resolve(req.result);
       req.onerror = () => { conexion = null; reject(req.error); };
@@ -152,6 +154,31 @@
     return new Map(lista.map((t) => [t.id, t]));
   }
 
+  /* ---------- Presupuesto mensual ---------- */
+
+  async function presupuestos() {
+    const db = await abrir();
+    const lista = await comoPromesa(db.transaction(PRESUPUESTOS).objectStore(PRESUPUESTOS).getAll());
+    return new Map(lista.map((p) => [p.mes, p]));
+  }
+
+  async function obtenerPresupuesto(mes) {
+    const db = await abrir();
+    return (await comoPromesa(db.transaction(PRESUPUESTOS).objectStore(PRESUPUESTOS).get(mes))) || null;
+  }
+
+  async function guardarPresupuestos(lista) {
+    if (!lista.length) return;
+    const db = await abrir();
+    const tx = db.transaction(PRESUPUESTOS, 'readwrite');
+    lista.forEach((p) => tx.objectStore(PRESUPUESTOS).put(p));
+    await alTerminar(tx);
+  }
+
+  async function presupuestosPendientes() {
+    return [...(await presupuestos()).values()].filter((p) => p.pendiente);
+  }
+
   async function pendientes() {
     return (await todos()).filter((g) => g.pendiente);
   }
@@ -159,6 +186,7 @@
   global.DespensaDB = {
     leerSesion, guardarSesion, borrarSesion,
     usar, borrarDatosDe,
-    todos, obtener, guardar, guardarVarios, pendientes, guardarTicket, tickets
+    todos, obtener, guardar, guardarVarios, pendientes, guardarTicket, tickets,
+    presupuestos, obtenerPresupuesto, guardarPresupuestos, presupuestosPendientes
   };
 })(self);

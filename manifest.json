@@ -1,18 +1,25 @@
 {
   "id": "/",
-  "name": "Mi Despensa · Control de gastos",
-  "short_name": "Mi Despensa",
-  "description": "Registra y controla los gastos de tu despensa, con o sin internet. Guarda la foto del ticket con la cámara.",
+  "name": "TicketeoMex · Control de gastos del súper",
+  "short_name": "TicketeoMex",
+  "description": "Escanea tus tickets, controla tu presupuesto del súper y consulta tu estado de cuenta mensual, con o sin internet.",
   "lang": "es-MX",
   "dir": "ltr",
   "start_url": "/?source=pwa",
   "scope": "/",
   "display": "standalone",
-  "display_override": ["standalone", "minimal-ui"],
+  "display_override": [
+    "standalone",
+    "minimal-ui"
+  ],
   "orientation": "portrait",
-  "background_color": "#F6F1E7",
-  "theme_color": "#1F5C42",
-  "categories": ["finance", "food", "lifestyle"],
+  "background_color": "#0B1B33",
+  "theme_color": "#0B1B33",
+  "categories": [
+    "finance",
+    "food",
+    "lifestyle"
+  ],
   "icons": [
     {
       "src": "/icons/icon-192.png",
@@ -37,9 +44,28 @@
     {
       "name": "Nuevo gasto",
       "short_name": "Nuevo",
-      "description": "Registrar un gasto de despensa",
+      "description": "Registrar un gasto del súper",
       "url": "/?accion=nuevo",
-      "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png" }]
+      "icons": [
+        {
+          "src": "/icons/icon-192.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
+    },
+    {
+      "name": "Estado de cuenta",
+      "short_name": "Estado",
+      "description": "Ver el estado de cuenta del mes",
+      "url": "/?accion=reporte",
+      "icons": [
+        {
+          "src": "/icons/icon-192.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
     }
   ]
 }

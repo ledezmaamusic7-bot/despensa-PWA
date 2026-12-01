@@ -1,6 +1,6 @@
-# Mi Despensa · PWA de gastos de despensa
+# TicketeoMex · Control de gastos del súper
 
-PWA instalable para registrar los gastos del súper desde el celular. Funciona **con y sin internet**, guarda la **foto del ticket con la cámara**, cada persona tiene **su propia cuenta** (usuario y contraseña o Google) y los datos se **sincronizan** en formato JSON con la nube de Netlify.
+PWA instalable para registrar los gastos del súper desde el celular. Funciona **con y sin internet**, **lee el ticket con la cámara** y lo desglosa por artículo, lleva tu **presupuesto del mes** (cuánto te queda) y genera un **estado de cuenta mensual**. Cada persona tiene **su propia cuenta** y los datos se **sincronizan** en formato JSON con la nube de Netlify.
 
 ## Estructura del repositorio
 
@@ -8,18 +8,19 @@ PWA instalable para registrar los gastos del súper desde el celular. Funciona *
 ├── netlify.toml               ← configuración de Netlify (publicación, funciones, redirecciones, headers)
 ├── package.json               ← dependencia @netlify/blobs
 ├── netlify/functions/
-│   └── sync.mjs               ← API: cuentas (/api/auth/*) y gastos de cada usuario (/api/sync)
+│   └── sync.mjs               ← API: cuentas (/api/auth/*), gastos y presupuestos de cada usuario (/api/sync), soporte y admin
 ├── index.html                 ← app + pantalla de inicio de sesión
 ├── offline.html               ← página de respaldo sin conexión
 ├── manifest.json              ← hace la app instalable
 ├── sw.js                      ← service worker (caché + Background Sync)
 ├── styles.css
-├── db.js                      ← IndexedDB: una base de datos por usuario + sesión
+├── db.js                      ← IndexedDB: una base de datos por usuario (gastos, tickets, presupuestos) + sesión
 ├── sync.js                    ← carga y sincronización de datos JSON
 ├── auth.js                    ← inicio de sesión (usuario/contraseña y Google)
 ├── camara.js                  ← sensor nativo: cámara (getUserMedia)
 ├── ticket.js                  ← lector de tickets (OCR con Tesseract.js) y desglose por artículo
-├── app.js                     ← interfaz
+├── reporte.js                 ← estado de cuenta mensual (se puede imprimir o guardar en PDF)
+├── app.js                     ← interfaz y presupuesto del mes
 ├── admin.html / admin.js      ← panel de administrador (cuentas y bandeja de soporte)
 ├── soporte.js                 ← chat de soporte dentro de la app
 ├── catalogo.js                ← autocompletar productos y categoría automática
@@ -39,9 +40,11 @@ Los archivos están en la raíz; las reglas de `netlify.toml` hacen que `/css/`,
 | Datos JSON y sincronización | Gastos en JSON por usuario en `/api/sync` (Netlify Blobs) + Background Sync; catálogo `catalogo.json` |
 | Sensor nativo | Cámara con `getUserMedia` (y respaldo `<input capture>`); vibración al guardar |
 | Botón para cargar datos | **Cargar mis datos**: baja los gastos guardados en tu cuenta (otro celular, después de cerrar sesión, etc.) |
-| Barra de estado online/offline | Barra superior verde/roja con número de gastos sin sincronizar |
+| Barra de estado online/offline | Barra superior verde/roja con número de cambios sin sincronizar |
 | Cuentas de usuario | Usuario y contraseña, o **Continuar con Google** |
 | Lectura de tickets | Foto del ticket → OCR → un gasto por artículo |
+| Presupuesto del mes | Tarjeta "Presupuesto de <mes>": cuánto te queda, % usado y cuánto puedes gastar por día |
+| Estado de cuenta | Reporte mensual con resumen, categorías, tiendas y movimientos con saldo |
 
 ## Cuentas y privacidad
 
@@ -50,6 +53,20 @@ Los archivos están en la raíz; las reglas de `netlify.toml` hacen que `/css/`,
 - La sesión dura 90 días. Solo se necesita internet para entrar la primera vez; después la app funciona offline.
 - En el celular, cada usuario tiene su propia base de datos. Al presionar **Salir** se borran del celular los gastos de esa cuenta (siguen en la nube).
 - Las respuestas de `/api/` nunca se guardan en la caché del service worker.
+
+## Presupuesto del mes
+
+- En la tarjeta superior escribes cuánto quieres gastar en el súper este mes. Cada gasto que registras se va restando: **Te quedan $X**, el porcentaje usado y cuánto puedes gastar por día lo que resta del mes.
+- La barra cambia de color: azul normal, **ámbar** al llegar al 80 % y **rojo** si te pasas (**Te pasaste por $X**).
+- Hay un presupuesto por mes (`AAAA-MM`). Al empezar un mes nuevo la app sugiere el monto del mes anterior.
+- Se guarda en el celular (IndexedDB, almacén `presupuestos`) y se sincroniza con tu cuenta (`presupuestos/<id del usuario>` en Netlify Blobs); si lo cambias en dos celulares, gana el cambio más reciente.
+
+## Estado de cuenta mensual
+
+- Botón **Ver estado de cuenta** (o el acceso directo del ícono de la app). Se elige el mes en la parte de arriba.
+- Incluye: titular y periodo, **resumen** (presupuesto, total gastado, saldo final, número de compras, promedio por compra y comparación con el mes anterior), **gasto por categoría**, **tiendas donde más gastaste** y la lista de **movimientos** con su saldo, como un estado de cuenta del banco.
+- **Imprimir / PDF** imprime solo la hoja (en el celular se puede elegir "Guardar como PDF").
+- Se arma con los datos del celular, así que también funciona sin internet. No es un comprobante fiscal.
 
 ## Catálogo de productos
 
@@ -92,7 +109,7 @@ Después de agregar o cambiar `ADMIN_USUARIOS`, hay que volver a desplegar (**De
 
 1. En https://console.cloud.google.com crea un proyecto.
 2. Configura la pantalla de consentimiento de OAuth (**Google Auth Platform**): tipo **Externo**, nombre de la app y tu correo. En **Audiencia** publica la app (o agrega usuarios de prueba).
-3. En **Clientes** crea un **ID de cliente de OAuth** de tipo **Aplicación web** y en **Orígenes autorizados de JavaScript** agrega `https://miidespensaa.netlify.app`.
+3. En **Clientes** crea un **ID de cliente de OAuth** de tipo **Aplicación web** y en **Orígenes autorizados de JavaScript** agrega la dirección de tu sitio (por ejemplo `https://miidespensaa.netlify.app`).
 4. Copia el **ID de cliente** (termina en `.apps.googleusercontent.com`).
 5. En Netlify: **Project configuration → Environment variables → Add a variable**: nombre `GOOGLE_CLIENT_ID`, valor el ID de cliente.
 6. Vuelve a desplegar (**Deploys → Trigger deploy**). El botón de Google aparece solo cuando la variable existe.

@@ -1,26 +1,28 @@
 /*
- * sw.js — Service worker de Mi Despensa.
+ * sw.js — Service worker de TicketeoMex.
  *
  * Dos estrategias de caché:
  *   1) CACHE FIRST (primero caché)  → archivos de la app: HTML, CSS, JS, íconos, manifest.
  *      Se sirven al instante desde la caché; si no están, se piden a la red y se guardan.
  *   2) NETWORK FIRST (primero red)  → datos JSON (/data/catalogo.json: catálogo de productos).
  *
- * Extra: el motor del lector de tickets (Tesseract.js desde cdn.jsdelivr.net) se guarda con
- * Cache First en su propia caché, para poder leer tickets sin internet después de la primera vez.
+ * Extra: el motor del lector de tickets (Tesseract.js desde cdn.jsdelivr.net) y la tipografía
+ * (Google Fonts) se guardan con Cache First en su propia caché, para funcionar sin internet
+ * después de la primera vez.
  *
  * Las peticiones a /api/ (cuentas y gastos de cada usuario) NO se guardan en caché,
  * para que los datos de una cuenta nunca se muestren a otra persona.
  *      Se intenta traer lo más reciente; si no hay internet, se responde con la última copia guardada.
  *
- * Además: Background Sync ("sync-gastos") para subir los gastos pendientes al volver la conexión.
+ * Además: Background Sync ("sync-gastos") para subir gastos y presupuestos pendientes al volver la conexión.
  *
  * Cambia VERSION cada vez que modifiques archivos de la app para que se actualice la caché.
  */
-const VERSION = 'v2.5.0';
-const CACHE_ESTATICO = `despensa-estatico-${VERSION}`;
-const CACHE_DATOS = `despensa-datos-${VERSION}`;
-const CACHE_OCR = 'despensa-ocr-v1'; // motor del lector de tickets (no cambia con cada versión)
+const VERSION = 'v3.0.0';
+const CACHE_ESTATICO = `ticketeo-estatico-${VERSION}`;
+const CACHE_DATOS = `ticketeo-datos-${VERSION}`;
+const CACHE_OCR = 'despensa-ocr-v1';      // motor del lector de tickets (no cambia con cada versión; se conserva)
+const CACHE_FUENTES = 'ticketeo-fuentes-v1'; // tipografía Plus Jakarta Sans
 
 const APP_SHELL = [
   '/',
@@ -34,6 +36,7 @@ const APP_SHELL = [
   '/js/camara.js',
   '/js/catalogo.js',
   '/js/ticket.js',
+  '/js/reporte.js',
   '/js/auth.js',
   '/js/soporte.js',
   '/js/app.js',
@@ -65,7 +68,7 @@ self.addEventListener('activate', (event) => {
     caches.keys()
       .then((claves) => Promise.all(
         claves
-          .filter((k) => k.startsWith('despensa-') && ![CACHE_ESTATICO, CACHE_DATOS, CACHE_OCR].includes(k))
+          .filter((k) => /^(despensa|ticketeo)-/.test(k) && ![CACHE_ESTATICO, CACHE_DATOS, CACHE_OCR, CACHE_FUENTES].includes(k))
           .map((k) => caches.delete(k))
       ))
       .then(() => self.clients.claim())
@@ -123,6 +126,24 @@ self.addEventListener('fetch', (event) => {
         const respuesta = await fetch(request);
         if (respuesta.ok || respuesta.type === 'opaque') cache.put(request, respuesta.clone());
         return respuesta;
+      })
+    );
+    return;
+  }
+
+  // Tipografía (Google Fonts): Cache First en su propia caché
+  if (/^fonts\.(googleapis|gstatic)\.com$/.test(url.hostname)) {
+    event.respondWith(
+      caches.open(CACHE_FUENTES).then(async (cache) => {
+        const enCache = await cache.match(request);
+        if (enCache) return enCache;
+        try {
+          const respuesta = await fetch(request);
+          if (respuesta.ok || respuesta.type === 'opaque') cache.put(request, respuesta.clone());
+          return respuesta;
+        } catch (e) {
+          return new Response('', { status: 504 }); // sin internet: se usa la fuente del sistema
+        }
       })
     );
     return;

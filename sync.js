@@ -52,17 +52,39 @@
     return cambios.filter((g) => !g.eliminado).length;
   }
 
-  // Sube los pendientes y baja la lista completa del usuario.
+  // Presupuestos por mes: gana el que se cambió más reciente.
+  async function fusionarPresupuestos(remotos) {
+    const db = global.DespensaDB;
+    const locales = await db.presupuestos();
+    const cambios = [];
+    for (const r of remotos || []) {
+      if (!r || !/^\d{4}-\d{2}$/.test(r.mes)) continue;
+      const local = locales.get(r.mes);
+      const tRemoto = Number(r.actualizado) || 0;
+      const tLocal = local ? Number(local.actualizado) || 0 : -1;
+      if (local && local.pendiente && tLocal > tRemoto) continue;      // cambio local más nuevo
+      if (local && !local.pendiente && tLocal === tRemoto && Number(local.monto) === Number(r.monto)) continue; // ya igual
+      if (tRemoto >= tLocal) cambios.push({ mes: r.mes, monto: Number(r.monto) || 0, actualizado: tRemoto, pendiente: false });
+    }
+    await db.guardarPresupuestos(cambios);
+    return cambios.length;
+  }
+
+  // Sube los pendientes (gastos y presupuestos) y baja todo lo de la cuenta.
   async function sincronizar() {
     const auth = await encabezadosAuth();
     const pendientes = await global.DespensaDB.pendientes();
+    const presupuestos = await global.DespensaDB.presupuestosPendientes();
     // Las fotos se quedan en el dispositivo para no gastar datos.
     const cuerpo = pendientes.map(({ foto, pendiente, ...resto }) => ({ ...resto, tieneFoto: Boolean(foto) }));
 
     const res = await fetch(URL_API, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', ...auth },
-      body: JSON.stringify({ gastos: cuerpo })
+      body: JSON.stringify({
+        gastos: cuerpo,
+        presupuestos: presupuestos.map(({ mes, monto, actualizado }) => ({ mes, monto, actualizado }))
+      })
     });
     if (res.status === 401) throw errorSesion('Tu sesión expiró. Vuelve a iniciar sesión.');
     if (!esRespuestaJSON(res)) {
@@ -70,6 +92,7 @@
     }
     const datos = await res.json();
     await fusionar(datos.gastos);
+    await fusionarPresupuestos(datos.presupuestos);
     // La nube también guarda los gastos borrados (para borrarlos en tus otros celulares): no se cuentan
     return { enviados: pendientes.length, total: (datos.gastos || []).filter((g) => !g.eliminado).length };
   }
@@ -87,8 +110,9 @@
     if (!esRespuestaJSON(res)) throw new Error('El servidor no está disponible. Intenta más tarde.');
     const datos = await res.json();
     const registros = await fusionar(datos.gastos);
+    await fusionarPresupuestos(datos.presupuestos);
     return { registros, total: (datos.gastos || []).filter((g) => !g.eliminado).length };
   }
 
-  global.DespensaSync = { sincronizar, cargarDatos, fusionar };
+  global.DespensaSync = { sincronizar, cargarDatos, fusionar, fusionarPresupuestos };
 })(self);

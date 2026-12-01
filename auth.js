@@ -182,13 +182,14 @@
     const sesion = await DespensaDB.leerSesion();
     if (!sesion) return location.reload();
 
-    let pendientes = (await DespensaDB.pendientes()).length;
+    const contar = async () => (await DespensaDB.pendientes()).length + (await DespensaDB.presupuestosPendientes()).length;
+    let pendientes = await contar();
     if (pendientes && navigator.onLine) {
       try { await DespensaSync.sincronizar(); } catch (e) { /* se avisa abajo */ }
-      pendientes = (await DespensaDB.pendientes()).length;
+      pendientes = await contar();
     }
     const mensaje = pendientes
-      ? `Tienes ${pendientes} gasto(s) sin sincronizar que se perderán si sales ahora. ¿Salir de todos modos?`
+      ? `Tienes ${pendientes} cambio(s) sin sincronizar que se perderán si sales ahora. ¿Salir de todos modos?`
       : '¿Cerrar sesión? Tus gastos quedan guardados en tu cuenta.';
     if (!confirm(mensaje)) return;
 
