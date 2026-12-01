@@ -510,3 +510,6 @@ input:focus, select:focus, textarea:focus { outline: 3px solid rgba(59, 130, 246
 /* Aviso cuando el ticket es de otro mes */
 .aviso-fecha { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: 4px 0 12px; background: var(--ambar-suave); color: var(--ambar); border-color: #F6D49A; }
 .aviso-fecha span { flex: 1; min-width: 180px; }
+.ticket-cuerpo .total-editable { align-items: flex-end; }
+.total-editable label { display: block; margin: 0; font-weight: 700; }
+.total-editable input { width: 130px; min-height: 40px; text-align: right; font-size: 1.1rem; font-weight: 800; font-variant-numeric: tabular-nums; margin-top: 2px; }

@@ -5,7 +5,7 @@
   'use strict';
 
   const $ = (sel) => document.querySelector(sel);
-  const APP_VERSION = 'v3.0.2'; // igual que VERSION en sw.js
+  const APP_VERSION = 'v3.0.3'; // igual que VERSION en sw.js
   const dinero = new Intl.NumberFormat('es-MX', { style: 'currency', currency: 'MXN' });
   const fechaCorta = new Intl.DateTimeFormat('es-MX', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
 
@@ -74,6 +74,9 @@
     ticketArticulos: $('#ticket-articulos'),
     ticketSuma: $('#ticket-suma'),
     ticketTotal: $('#ticket-total'),
+    ticketAvisoTotal: $('#ticket-aviso-total'),
+    ticketAvisoTotalTexto: $('#ticket-aviso-total-texto'),
+    btnTotalLeido: $('#btn-total-leido'),
     ticketAviso: $('#ticket-aviso'),
     ticketAvisoFecha: $('#ticket-aviso-fecha'),
     ticketAvisoFechaTexto: $('#ticket-aviso-fecha-texto'),
@@ -673,6 +676,12 @@
       }));
   }
 
+  // Total del ticket: se puede corregir a mano en la revisión
+  function totalTicket() {
+    const v = Math.round(parseFloat(el.ticketTotal.value) * 100) / 100;
+    return v > 0 ? v : null;
+  }
+
   function actualizarSumaTicket() {
     const lista = articulosDeRevision().filter((a) => a.precio > 0);
     const suma = lista.reduce((s, a) => s + a.precio, 0);
@@ -680,8 +689,9 @@
     el.btnGuardarTicket.textContent = lista.length === 1 ? 'Guardar 1 artículo' : `Guardar ${lista.length} artículos`;
     el.btnGuardarTicket.disabled = lista.length === 0;
 
-    const total = ticketLeido && ticketLeido.total;
-    const diferencia = total !== null && total !== undefined ? Math.round((total - suma) * 100) / 100 : null;
+    const total = totalTicket();
+    el.btnSoloTotal.hidden = total === null;
+    const diferencia = total !== null ? Math.round((total - suma) * 100) / 100 : null;
     if (diferencia !== null && Math.abs(diferencia) >= 0.05) {
       el.ticketAviso.hidden = false;
       el.ticketAviso.textContent = diferencia > 0
@@ -718,15 +728,28 @@
     el.ticketTienda.value = r.tienda || el.form.tienda.value || '';
     el.ticketFecha.value = r.fecha || el.form.fecha.value || hoyISO();
     revisarFechaTicket();
-    el.ticketTotal.textContent = r.total !== null ? dinero.format(r.total) : 'No se leyó';
+    el.ticketTotal.value = r.total !== null ? r.total.toFixed(2) : '';
+    // Si el lector ajustó el total (no cuadraba con los artículos), se muestra lo que decía la foto
+    el.ticketAvisoTotal.hidden = !r.totalLeido;
+    if (r.totalLeido) {
+      const porque = r.totalMotivo === 'pago' ? 'coincide con los artículos y con lo que se pagó' : 'coincide con la suma de los artículos';
+      el.ticketAvisoTotalTexto.textContent = `El total se leyó como ${dinero.format(r.totalLeido)}; se ajustó a ${dinero.format(r.total)} porque ${porque}. Si la foto dice otra cantidad, corrígela arriba.`;
+      el.btnTotalLeido.textContent = `Usar ${dinero.format(r.totalLeido)}`;
+    }
     el.ticketTexto.textContent = r.texto.trim();
     r.articulos.forEach((a) => { a.categoria = DespensaCatalogo.categoria(a.nombre) || a.categoria; });
     const filas = r.articulos.length ? r.articulos : [{ nombre: '', precio: r.total || 0, cantidad: 1, categoria: 'Abarrotes' }];
     el.ticketArticulos.replaceChildren(...filas.map(filaArticulo));
-    el.btnSoloTotal.hidden = r.total === null;
     actualizarSumaTicket();
     el.modalTicket.showModal();
   }
+
+  el.ticketTotal.addEventListener('input', () => { el.ticketAvisoTotal.hidden = true; actualizarSumaTicket(); });
+  el.btnTotalLeido.addEventListener('click', () => {
+    el.ticketTotal.value = ticketLeido.totalLeido.toFixed(2);
+    el.ticketAvisoTotal.hidden = true;
+    actualizarSumaTicket();
+  });
 
   el.btnAgregarArticulo.addEventListener('click', () => {
     const fila = filaArticulo({ nombre: '', precio: 0, cantidad: 1, categoria: 'Abarrotes' });
@@ -745,7 +768,7 @@
 
     await DespensaDB.guardarTicket({
       id: ticketId, foto: fotoActual, tienda, fecha,
-      total: ticketLeido ? ticketLeido.total : null, creado: ahora
+      total: totalTicket(), creado: ahora
     });
     const gastos = articulos.map((a, i) => ({
       id: nuevoId(),
@@ -784,11 +807,12 @@
 
   // Guardar todo el ticket como un solo gasto con el total
   el.btnSoloTotal.addEventListener('click', async () => {
-    if (!ticketLeido || ticketLeido.total === null) return;
+    const total = totalTicket();
+    if (total === null) return;
     const tienda = el.ticketTienda.value.trim();
     await guardarDesdeTicket([{
       nombre: tienda ? `Compra en ${tienda}` : 'Compra del súper',
-      precio: ticketLeido.total,
+      precio: total,
       cantidad: 1,
       categoria: 'Abarrotes'
     }]);

@@ -318,7 +318,14 @@
       <button type="button" id="btn-agregar-articulo" class="btn btn-claro btn-chico">+ Agregar artículo</button>
       <div class="ticket-totales">
         <div><span class="etiqueta">Suma de artículos</span><strong id="ticket-suma">$0.00</strong></div>
-        <div><span class="etiqueta">Total del ticket</span><strong id="ticket-total">—</strong></div>
+        <div class="total-editable">
+          <label for="ticket-total" class="etiqueta">Total del ticket</label>
+          <input id="ticket-total" type="number" inputmode="decimal" min="0" step="0.01" placeholder="No se leyó">
+        </div>
+      </div>
+      <div id="ticket-aviso-total" class="aviso aviso-fecha" hidden>
+        <span id="ticket-aviso-total-texto"></span>
+        <button type="button" id="btn-total-leido" class="btn btn-chico btn-claro"></button>
       </div>
       <p id="ticket-aviso" class="aviso" hidden></p>
       <details class="ticket-texto">

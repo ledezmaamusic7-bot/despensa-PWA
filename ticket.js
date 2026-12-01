@@ -78,6 +78,10 @@
   const RE_ENCABEZADO = /\b(PRECIO|PROMOCION|NORMAL|ARTICULOS?|CANT|SKU|DESCRIPCION|UNITARIO|P\.?\s?UNIT|CODIGO)\b/;
   const RE_SUBTOTAL = /\bSUB\s?-?\s?TOTAL\b/;
   const RE_NO_ES_TOTAL = /\b(ARTICULOS|ARTS?|PRODUCTOS|PIEZAS|AHORRO|DESCUENTOS?|PUNTOS)\b/;
+  // Renglones de pago al final del ticket: sirven para comprobar el total (pagado − cambio = total)
+  const RE_PAGO = /\b(EFECTIVO|EFVO|TARJETA|T\.?D\.?D|T\.?D\.?C|DEBITO|CREDITO|VISA|MASTER\s?CARD|AMEX|VALES?|PAGO|PAGADO|RECIBIDO|SU PAGO)\b/;
+  const RE_CAMBIO = /\b(CAMBIO|SU CAMBIO|VUELTO)\b/;
+  const RE_IVA = /\b(I\.?V\.?A|IMPUESTOS?|IEPS)\b/;
   const RE_DESCUENTO = /\b(DESC(?:UENTO|TO)?S?|AHORRO|PROMO(?:CION)?|REBAJA|CUPON|BONIFICACION|DSCTO)\b/;
   const RE_NO_ARTICULO = new RegExp('\\b(' + [
     'IVA', 'I\\.V\\.A', 'IEPS', 'CAMBIO', 'EFECTIVO', 'PAGO', 'PAGA', 'PAGADO', 'PAGAR', 'TARJETA', 'VISA',
@@ -191,6 +195,58 @@
     }
   }
 
+  /* =================== Comprobación del total =================== */
+
+  // Dígitos que el OCR suele confundir entre sí (3↔9↔8, 5↔6, 1↔7…)
+  const PARECIDOS = {
+    0: '869', 1: '74', 2: '7', 3: '985', 4: '19', 5: '63', 6: '580', 7: '12', 8: '3069', 9: '3804'
+  };
+  const iguales = (a, b) => Math.abs(a - b) < 0.02;
+  const redondear = (n) => Math.round(n * 100) / 100;
+
+  // Cambia uno o dos dígitos por otros parecidos (primero las de un solo cambio)
+  function variantesOCR(valor) {
+    const cambiar = (texto) => {
+      const lista = [];
+      for (let i = 0; i < texto.length; i++) {
+        for (const alterno of PARECIDOS[texto[i]] || '') lista.push(texto.slice(0, i) + alterno + texto.slice(i + 1));
+      }
+      return lista;
+    };
+    const uno = cambiar(valor.toFixed(2));
+    const dos = uno.flatMap(cambiar);
+    return [...uno, ...dos].map(Number).filter((v) => v > 0);
+  }
+
+  // El total leído se confirma si otra parte del ticket dice lo mismo. Si nada lo confirma y no
+  // cuadra con los artículos, se busca otro valor que sí cuadre: otro renglón de total, lo pagado
+  // menos el cambio, o el mismo total con uno o dos dígitos mal leídos (95.00 → 35.00).
+  // En la revisión se muestra lo que decía la foto para que la persona elija.
+  function comprobarTotal({ total, candidatos, subtotal, iva, pagado, cambio }, articulos) {
+    if (total === null || !articulos.length) return { total, ajustado: false };
+    const suma = redondear(articulos.reduce((s, a) => s + a.precio, 0));
+    if (iguales(suma, total)) return { total, ajustado: false };
+
+    const pagoNeto = pagado !== null && cambio !== null && pagado > cambio ? redondear(pagado - cambio) : null;
+    const confirmaciones = [
+      ...candidatos.slice(1),
+      pagoNeto,
+      pagado !== null && cambio === null ? pagado : null,
+      subtotal !== null && iva !== null ? redondear(subtotal + iva) : null
+    ].filter((v) => v !== null);
+    if (confirmaciones.some((v) => iguales(v, total))) return { total, ajustado: false };
+
+    const otro = confirmaciones.find((v) => iguales(v, suma)) ?? (subtotal !== null && iva === null && iguales(subtotal, suma) ? subtotal : undefined);
+    if (otro !== undefined) return { total: otro, ajustado: true, motivo: iguales(otro, pagoNeto ?? -1) || iguales(otro, pagado ?? -1) ? 'pago' : 'articulos' };
+
+    const variante = variantesOCR(total).find((v) => iguales(v, suma));
+    if (variante !== undefined) return { total: variante, ajustado: true, motivo: 'articulos' };
+
+    // Dos fuentes independientes coinciden entre sí pero no con el total leído
+    if (pagoNeto !== null && subtotal !== null && iguales(pagoNeto, subtotal)) return { total: pagoNeto, ajustado: true, motivo: 'pago' };
+    return { total, ajustado: false };
+  }
+
   /* =================== Análisis del texto =================== */
 
   function analizar(textoOriginal) {
@@ -200,6 +256,10 @@
     const articulos = [];
     let total = null;
     let subtotal = null;
+    const candidatos = [];   // todos los renglones "TOTAL" con importe, en orden
+    let iva = null;
+    let pagado = null;
+    let cambio = null;
     let fecha = null;
     let pendiente = null;   // nombre de artículo en una línea sin precio (el precio viene abajo)
     let fin = false;        // ya pasamos SUBTOTAL / TOTAL
@@ -214,7 +274,7 @@
 
       if (esperandoTotal) {
         esperandoTotal = false;
-        if (imp && !/[A-ZÑ]{3}/.test(imp.resto)) { total = Math.abs(imp.valor); continue; }
+        if (imp && !/[A-ZÑ]{3}/.test(imp.resto)) { total = Math.abs(imp.valor); candidatos.push(total); continue; }
       }
 
       // ---- Totales
@@ -225,6 +285,7 @@
       }
       if (RE_TOTAL.test(linea) && !imp && RE_ENCABEZADO.test(linea)) continue;
       if (RE_TOTAL.test(linea) && !RE_NO_ES_TOTAL.test(linea)) {
+        if (imp) candidatos.push(Math.abs(imp.valor));
         if (total === null) {
           if (imp) total = Math.abs(imp.valor);
           else esperandoTotal = true;
@@ -232,7 +293,14 @@
         fin = true;
         continue;
       }
-      if (fin) continue;
+      if (fin) {
+        if (imp && !imp.dudoso) {
+          if (RE_CAMBIO.test(linea)) { if (cambio === null) cambio = Math.abs(imp.valor); }
+          else if (RE_PAGO.test(linea)) { if (pagado === null) pagado = Math.abs(imp.valor); }
+          else if (RE_IVA.test(linea)) iva = (iva || 0) + Math.abs(imp.valor);
+        }
+        continue;
+      }
 
       if (!imp) {
         // Línea sin precio: puede ser el nombre de un artículo cuyo precio viene en la siguiente
@@ -329,7 +397,12 @@
     }
 
     if (total === null && subtotal !== null) total = subtotal;
+    if (total === null && pagado !== null && cambio !== null && pagado > cambio) total = redondear(pagado - cambio);
     corregirConTotal(articulos, total);
+    const totalLeido = total;
+    const revisado = comprobarTotal({ total, candidatos, subtotal, iva, pagado, cambio }, articulos);
+    total = revisado.total;
+    if (revisado.ajustado) articulos.forEach((a) => { if (a.revisar && !a.nota) a.revisar = false; });
 
     const resultado = articulos.map((a) => ({
       nombre: titulo(a.nombre),
@@ -344,6 +417,8 @@
       tienda: buscarTienda(lineas),
       fecha,
       total,
+      totalLeido: revisado.ajustado ? totalLeido : null, // si se corrigió, lo que decía la foto
+      totalMotivo: revisado.ajustado ? revisado.motivo : null,
       subtotal,
       articulos: resultado,
       texto: String(textoOriginal || '')
