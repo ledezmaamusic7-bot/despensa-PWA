@@ -182,7 +182,8 @@
     const sesion = await DespensaDB.leerSesion();
     if (!sesion) return location.reload();
 
-    const contar = async () => (await DespensaDB.pendientes()).length + (await DespensaDB.presupuestosPendientes()).length;
+    const contar = async () => (await DespensaDB.pendientes()).length + (await DespensaDB.presupuestosPendientes()).length +
+      (await DespensaDB.listaPendientes()).length;
     let pendientes = await contar();
     if (pendientes && navigator.onLine) {
       try { await DespensaSync.sincronizar(); } catch (e) { /* se avisa abajo */ }

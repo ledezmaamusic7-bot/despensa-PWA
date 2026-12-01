@@ -8,15 +8,19 @@
  * - La sesión (token + datos del usuario) se guarda en "despensa-meta" para que
  *   el service worker también pueda sincronizar en segundo plano.
  *
- * Cada gasto: { id, descripcion, monto, categoria, tienda, fecha, foto?, actualizado, pendiente, eliminado? }
+ * Cada gasto: { id, descripcion, monto, categoria, tienda, fecha, codigo?, foto?, actualizado, pendiente, eliminado? }
+ * Lista del súper: { id, nombre, cantidad, hecho, actualizado, pendiente, eliminado? }
+ * Varios ("extra"): copias guardadas, p. ej. el último estado del hogar para verlo sin internet.
  */
 (function (global) {
   'use strict';
 
-  const DB_VERSION = 3;
+  const DB_VERSION = 4;
   const STORE = 'gastos';
   const TICKETS = 'tickets';   // { id, foto, tienda, fecha, total } — un ticket puede tener varios gastos
-  const PRESUPUESTOS = 'presupuestos'; // { mes: 'AAAA-MM', monto, actualizado, pendiente }
+  const PRESUPUESTOS = 'presupuestos'; // { mes: 'AAAA-MM', monto, categorias: { Carnes: 1500, ... }, actualizado, pendiente }
+  const LISTA = 'lista';               // lista del súper
+  const EXTRA = 'extra';               // clave → valor
   const META_NOMBRE = 'despensa-meta';
 
   let nombreDB = null;
@@ -96,6 +100,8 @@
         if (!db.objectStoreNames.contains(STORE)) db.createObjectStore(STORE, { keyPath: 'id' });
         if (!db.objectStoreNames.contains(TICKETS)) db.createObjectStore(TICKETS, { keyPath: 'id' });
         if (!db.objectStoreNames.contains(PRESUPUESTOS)) db.createObjectStore(PRESUPUESTOS, { keyPath: 'mes' });
+        if (!db.objectStoreNames.contains(LISTA)) db.createObjectStore(LISTA, { keyPath: 'id' });
+        if (!db.objectStoreNames.contains(EXTRA)) db.createObjectStore(EXTRA);
       };
       req.onsuccess = () => resolve(req.result);
       req.onerror = () => { conexion = null; reject(req.error); };
@@ -179,6 +185,39 @@
     return [...(await presupuestos()).values()].filter((p) => p.pendiente);
   }
 
+  /* ---------- Lista del súper ---------- */
+
+  async function lista() {
+    const db = await abrir();
+    return comoPromesa(db.transaction(LISTA).objectStore(LISTA).getAll());
+  }
+
+  async function guardarLista(renglones) {
+    if (!renglones.length) return;
+    const db = await abrir();
+    const tx = db.transaction(LISTA, 'readwrite');
+    renglones.forEach((x) => tx.objectStore(LISTA).put(x));
+    await alTerminar(tx);
+  }
+
+  async function listaPendientes() {
+    return (await lista()).filter((x) => x.pendiente);
+  }
+
+  /* ---------- Varios ---------- */
+
+  async function leerExtra(clave) {
+    const db = await abrir();
+    return (await comoPromesa(db.transaction(EXTRA).objectStore(EXTRA).get(clave))) ?? null;
+  }
+
+  async function guardarExtra(clave, valor) {
+    const db = await abrir();
+    const tx = db.transaction(EXTRA, 'readwrite');
+    tx.objectStore(EXTRA).put(valor, clave);
+    await alTerminar(tx);
+  }
+
   async function pendientes() {
     return (await todos()).filter((g) => g.pendiente);
   }
@@ -187,6 +226,7 @@
     leerSesion, guardarSesion, borrarSesion,
     usar, borrarDatosDe,
     todos, obtener, guardar, guardarVarios, pendientes, guardarTicket, tickets,
-    presupuestos, obtenerPresupuesto, guardarPresupuestos, presupuestosPendientes
+    presupuestos, obtenerPresupuesto, guardarPresupuestos, presupuestosPendientes,
+    lista, guardarLista, listaPendientes, leerExtra, guardarExtra
   };
 })(self);

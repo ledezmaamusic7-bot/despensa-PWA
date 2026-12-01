@@ -3,8 +3,8 @@
  * También lo carga el service worker para la Background Sync.
  *
  * Datos JSON:
- *   GET  /api/sync          → gastos del usuario guardados en la nube (requiere sesión)
- *   POST /api/sync          → sube los gastos pendientes y devuelve la lista completa del usuario
+ *   GET  /api/sync          → gastos, presupuestos y lista del súper guardados en la nube (requiere sesión)
+ *   POST /api/sync          → sube lo pendiente y devuelve todo lo del usuario
  *
  * Regla de fusión: gana la versión con el `actualizado` más reciente,
  * pero nunca se pisa un cambio local pendiente que sea más nuevo que el remoto.
@@ -63,18 +63,40 @@
       const tRemoto = Number(r.actualizado) || 0;
       const tLocal = local ? Number(local.actualizado) || 0 : -1;
       if (local && local.pendiente && tLocal > tRemoto) continue;      // cambio local más nuevo
-      if (local && !local.pendiente && tLocal === tRemoto && Number(local.monto) === Number(r.monto)) continue; // ya igual
-      if (tRemoto >= tLocal) cambios.push({ mes: r.mes, monto: Number(r.monto) || 0, actualizado: tRemoto, pendiente: false });
+      if (local && !local.pendiente && tLocal === tRemoto && Number(local.monto) === Number(r.monto) &&
+          JSON.stringify(local.categorias || {}) === JSON.stringify(r.categorias || {})) continue; // ya igual
+      if (tRemoto >= tLocal) {
+        cambios.push({ mes: r.mes, monto: Number(r.monto) || 0, categorias: r.categorias || {}, actualizado: tRemoto, pendiente: false });
+      }
     }
     await db.guardarPresupuestos(cambios);
     return cambios.length;
   }
 
-  // Sube los pendientes (gastos y presupuestos) y baja todo lo de la cuenta.
+  // Lista del súper: por renglón, gana el cambio más reciente
+  async function fusionarLista(remotos) {
+    const db = global.DespensaDB;
+    const locales = new Map((await db.lista()).map((x) => [x.id, x]));
+    const cambios = [];
+    for (const r of remotos || []) {
+      if (!r || !r.id) continue;
+      const local = locales.get(r.id);
+      const tRemoto = Number(r.actualizado) || 0;
+      const tLocal = local ? Number(local.actualizado) || 0 : -1;
+      if (local && local.pendiente && tLocal > tRemoto) continue;
+      if (local && !local.pendiente && tLocal === tRemoto && local.hecho === r.hecho && local.nombre === r.nombre) continue;
+      if (tRemoto >= tLocal) cambios.push({ ...r, pendiente: false });
+    }
+    await db.guardarLista(cambios);
+    return cambios.length;
+  }
+
+  // Sube los pendientes (gastos, presupuestos y lista) y baja todo lo de la cuenta.
   async function sincronizar() {
     const auth = await encabezadosAuth();
     const pendientes = await global.DespensaDB.pendientes();
     const presupuestos = await global.DespensaDB.presupuestosPendientes();
+    const lista = await global.DespensaDB.listaPendientes();
     // Las fotos se quedan en el dispositivo para no gastar datos.
     const cuerpo = pendientes.map(({ foto, pendiente, ...resto }) => ({ ...resto, tieneFoto: Boolean(foto) }));
 
@@ -83,7 +105,8 @@
       headers: { 'Content-Type': 'application/json', ...auth },
       body: JSON.stringify({
         gastos: cuerpo,
-        presupuestos: presupuestos.map(({ mes, monto, actualizado }) => ({ mes, monto, actualizado }))
+        presupuestos: presupuestos.map(({ mes, monto, categorias, actualizado }) => ({ mes, monto, categorias, actualizado })),
+        lista: lista.map(({ pendiente, ...resto }) => resto)
       })
     });
     if (res.status === 401) throw errorSesion('Tu sesión expiró. Vuelve a iniciar sesión.');
@@ -93,6 +116,7 @@
     const datos = await res.json();
     await fusionar(datos.gastos);
     await fusionarPresupuestos(datos.presupuestos);
+    await fusionarLista(datos.lista);
     // La nube también guarda los gastos borrados (para borrarlos en tus otros celulares): no se cuentan
     return { enviados: pendientes.length, total: (datos.gastos || []).filter((g) => !g.eliminado).length };
   }
@@ -111,8 +135,9 @@
     const datos = await res.json();
     const registros = await fusionar(datos.gastos);
     await fusionarPresupuestos(datos.presupuestos);
+    await fusionarLista(datos.lista);
     return { registros, total: (datos.gastos || []).filter((g) => !g.eliminado).length };
   }
 
-  global.DespensaSync = { sincronizar, cargarDatos, fusionar, fusionarPresupuestos };
+  global.DespensaSync = { sincronizar, cargarDatos, fusionar, fusionarPresupuestos, fusionarLista };
 })(self);

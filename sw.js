@@ -6,7 +6,7 @@
  *      Se sirven al instante desde la caché; si no están, se piden a la red y se guardan.
  *   2) NETWORK FIRST (primero red)  → datos JSON (/data/catalogo.json: catálogo de productos).
  *
- * Extra: el motor del lector de tickets (Tesseract.js desde cdn.jsdelivr.net) y la tipografía
+ * Extra: el motor del lector de tickets (Tesseract.js), el lector de códigos de barras y la tipografía
  * (Google Fonts) se guardan con Cache First en su propia caché, para funcionar sin internet
  * después de la primera vez.
  *
@@ -18,7 +18,7 @@
  *
  * Cambia VERSION cada vez que modifiques archivos de la app para que se actualice la caché.
  */
-const VERSION = 'v3.0.3';
+const VERSION = 'v4.0.0';
 const CACHE_ESTATICO = `ticketeo-estatico-${VERSION}`;
 const CACHE_DATOS = `ticketeo-datos-${VERSION}`;
 const CACHE_OCR = 'despensa-ocr-v1';      // motor del lector de tickets (no cambia con cada versión; se conserva)
@@ -37,6 +37,10 @@ const APP_SHELL = [
   '/js/catalogo.js',
   '/js/ticket.js',
   '/js/reporte.js',
+  '/js/lista.js',
+  '/js/precios.js',
+  '/js/codigo.js',
+  '/js/hogar.js',
   '/js/auth.js',
   '/js/soporte.js',
   '/js/app.js',
@@ -118,7 +122,8 @@ self.addEventListener('fetch', (event) => {
   const url = new URL(request.url);
 
   // Motor y datos del lector de tickets (otro dominio): Cache First
-  if (/^(cdn\.jsdelivr\.net|tessdata\.projectnaptha\.com)$/.test(url.hostname)) {
+  // (incluye el lector de códigos de barras para celulares sin BarcodeDetector)
+  if (/^(cdn\.jsdelivr\.net|fastly\.jsdelivr\.net|tessdata\.projectnaptha\.com)$/.test(url.hostname)) {
     event.respondWith(
       caches.open(CACHE_OCR).then(async (cache) => {
         const enCache = await cache.match(request);
@@ -187,4 +192,15 @@ self.addEventListener('sync', (event) => {
       // Si falla, la promesa se rechaza y el navegador reintenta más tarde.
     );
   }
+});
+
+/* ---------- Alertas de presupuesto: al tocar la notificación se abre la app ---------- */
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close();
+  event.waitUntil(
+    self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((ventanas) => {
+      const abierta = ventanas.find((v) => new URL(v.url).origin === self.location.origin);
+      return abierta ? abierta.focus() : self.clients.openWindow('/');
+    })
+  );
 });

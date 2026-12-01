@@ -20,6 +20,13 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400..800&display=swap">
   <link rel="stylesheet" href="/css/styles.css">
+  <script>
+    // Tema (claro / oscuro / automático) antes de dibujar la página, para que no parpadee
+    try {
+      var t = localStorage.getItem('tema') || 'auto';
+      if (t === 'oscuro' || (t === 'auto' && matchMedia('(prefers-color-scheme: dark)').matches)) document.documentElement.dataset.tema = 'oscuro';
+    } catch (e) {}
+  </script>
 </head>
 <body>
   <!-- Barra de estado: online / offline -->
@@ -80,7 +87,12 @@
           <p class="sub">Control de gastos del súper</p>
         </div>
       </div>
-      <button id="btn-instalar" class="btn btn-chico btn-claro" hidden>Instalar app</button>
+      <div class="encabezado-botones">
+        <button id="btn-instalar" class="btn btn-chico btn-claro" hidden>Instalar app</button>
+        <button id="btn-tema" class="btn btn-chico btn-claro btn-tema" type="button" aria-label="Tema: automático" title="Tema">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/><path d="M12 4a8 8 0 0 0 0 16z" class="relleno"/></svg>
+        </button>
+      </div>
     </div>
 
     <div class="usuario-barra">
@@ -96,11 +108,16 @@
   </header>
 
   <main class="contenedor">
+  <!-- ================= Pestaña: Inicio ================= -->
+  <div class="vista" data-vista="inicio">
     <!-- Presupuesto del mes -->
     <section id="tarjeta-presupuesto" class="tarjeta presupuesto" aria-labelledby="titulo-presupuesto">
       <div class="presupuesto-cab">
         <h2 id="titulo-presupuesto">Presupuesto de <span id="mes-actual">este mes</span></h2>
-        <button type="button" id="btn-editar-presupuesto" class="btn-texto" hidden>Editar</button>
+        <span class="presupuesto-botones">
+          <button type="button" id="btn-alertas" class="btn-texto" hidden>🔔 Alertas</button>
+          <button type="button" id="btn-editar-presupuesto" class="btn-texto" hidden>Editar</button>
+        </span>
       </div>
 
       <div id="presupuesto-vacio" class="presupuesto-vacio" hidden>
@@ -117,12 +134,19 @@
           <span>de <b id="presupuesto-monto">$0.00</b> · <span id="porcentaje">0%</span></span>
         </div>
         <p id="por-dia" class="por-dia"></p>
+        <div id="pres-categorias" class="pres-categorias" hidden></div>
       </div>
 
       <form id="form-presupuesto" class="form-presupuesto" hidden>
-        <input name="monto" type="number" inputmode="decimal" min="1" step="0.01" required placeholder="Ej. 4000" aria-label="Presupuesto del mes en pesos">
-        <button type="submit" class="btn btn-primario">Guardar</button>
-        <button type="button" id="btn-cancelar-presupuesto" class="btn btn-claro" hidden>Cancelar</button>
+        <div class="form-pres-fila">
+          <input name="monto" type="number" inputmode="decimal" min="1" step="0.01" required placeholder="Ej. 4000" aria-label="Presupuesto del mes en pesos">
+          <button type="submit" class="btn btn-primario">Guardar</button>
+          <button type="button" id="btn-cancelar-presupuesto" class="btn btn-claro" hidden>Cancelar</button>
+        </div>
+        <details id="pres-cat-form" class="pres-cat-form">
+          <summary>Presupuesto por categoría <span class="nota">(opcional)</span></summary>
+          <div id="pres-cat-campos" class="pres-cat-campos"></div>
+        </details>
       </form>
 
       <button type="button" id="btn-reporte" class="btn btn-secundario btn-reporte">
@@ -170,9 +194,16 @@
       <form id="form-gasto" autocomplete="off">
         <label>
           Producto o descripción
-          <input name="descripcion" required maxlength="120" placeholder="Ej. Leche, huevo, tortillas" list="lista-productos">
+          <span class="campo-con-boton">
+            <input name="descripcion" required maxlength="120" placeholder="Ej. Leche, huevo, tortillas" list="lista-productos">
+            <button type="button" id="btn-codigo" class="btn btn-claro btn-codigo" aria-label="Escanear código de barras" title="Escanear código de barras">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7V4h3M18 4h3v3M21 17v3h-3M6 20H3v-3M7 8v8M10 8v8M13 8v8M16 8v8"/></svg>
+            </button>
+          </span>
           <datalist id="lista-productos"></datalist>
         </label>
+        <input type="hidden" name="codigo">
+        <p id="pista-precio" class="pista-precio" hidden></p>
         <div class="fila">
           <label>
             Monto ($)
@@ -234,13 +265,93 @@
       </form>
     </section>
 
-    <!-- Lista -->
-    <section aria-labelledby="titulo-lista">
-      <h2 id="titulo-lista" class="titulo-seccion">Gastos registrados</h2>
-      <ul id="lista-gastos" class="lista"></ul>
-      <p id="lista-vacia" class="vacio">Aún no hay gastos. Registra uno, lee un ticket o toca <strong>Cargar mis datos</strong> si ya tenías gastos en tu cuenta.</p>
+  </div>
+
+  <!-- ================= Pestaña: Gastos (buscar, filtrar, editar, exportar) ================= -->
+  <div class="vista" data-vista="gastos" hidden>
+    <section class="tarjeta filtros" aria-labelledby="titulo-lista">
+      <h2 id="titulo-lista">Gastos registrados</h2>
+      <input id="buscar" type="search" placeholder="Buscar producto o tienda…" aria-label="Buscar gastos">
+      <div class="fila">
+        <select id="filtro-categoria" aria-label="Categoría"><option value="">Categorías</option></select>
+        <select id="filtro-tienda" aria-label="Tienda"><option value="">Tiendas</option></select>
+      </div>
+      <div class="fila">
+        <label>Desde <input id="filtro-desde" type="date"></label>
+        <label>Hasta <input id="filtro-hasta" type="date"></label>
+      </div>
+      <div class="filtros-pie">
+        <span id="filtro-resumen" class="filtro-resumen"></span>
+        <button type="button" id="btn-limpiar-filtros" class="btn-texto" hidden>Limpiar</button>
+        <button type="button" id="btn-exportar" class="btn btn-chico btn-secundario">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m0 0-4-4m4 4 4-4M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/></svg>
+          Exportar CSV
+        </button>
+      </div>
     </section>
+    <ul id="lista-gastos" class="lista"></ul>
+    <p id="lista-vacia" class="vacio">Aún no hay gastos. Registra uno, lee un ticket o toca <strong>Cargar mis datos</strong> si ya tenías gastos en tu cuenta.</p>
+  </div>
+
+  <!-- ================= Pestaña: Lista del súper ================= -->
+  <div class="vista" data-vista="lista" hidden>
+    <section class="tarjeta" aria-labelledby="titulo-super">
+      <div class="fila-titulo">
+        <h2 id="titulo-super">Lista del súper</h2>
+        <button type="button" id="btn-limpiar-lista" class="btn-texto" hidden>Quitar comprados</button>
+      </div>
+      <form id="form-lista" class="form-lista" autocomplete="off">
+        <input name="nombre" required maxlength="80" placeholder="¿Qué necesitas comprar?" list="lista-productos" aria-label="Producto">
+        <input name="cantidad" maxlength="20" placeholder="Cant." aria-label="Cantidad" class="lista-cant">
+        <button type="submit" class="btn btn-primario" aria-label="Agregar">+</button>
+      </form>
+      <ul id="lista-super" class="lista-super"></ul>
+      <p id="lista-super-vacia" class="vacio">Tu lista está vacía. Agrega lo que necesitas; al registrar el ticket se palomea solo.</p>
+    </section>
+    <section id="bloque-sugerencias" class="tarjeta" aria-labelledby="titulo-sugerencias" hidden>
+      <h2 id="titulo-sugerencias">Quizá te falte</h2>
+      <p class="nota">Según lo que compras seguido.</p>
+      <ul id="lista-sugerencias" class="sugerencias"></ul>
+    </section>
+  </div>
+
+  <!-- ================= Pestaña: Precios ================= -->
+  <div class="vista" data-vista="precios" hidden>
+    <section class="tarjeta" aria-labelledby="titulo-precios">
+      <h2 id="titulo-precios">Historial de precios</h2>
+      <p class="nota">Cuánto te ha costado cada producto, en qué tienda sale más barato y si subió de precio.</p>
+      <input id="buscar-precio" type="search" placeholder="Buscar producto…" aria-label="Buscar producto">
+    </section>
+    <div id="precios-subidas"></div>
+    <ul id="lista-precios" class="lista"></ul>
+    <p id="precios-vacio" class="vacio" hidden>Aún no hay productos. El historial se arma con los gastos que registras.</p>
+  </div>
+
+  <!-- ================= Pestaña: Hogar (despensa compartida) ================= -->
+  <div class="vista" data-vista="hogar" hidden>
+    <div id="hogar-contenido"></div>
+  </div>
   </main>
+
+  <!-- Navegación inferior -->
+  <nav class="tabs" aria-label="Secciones">
+    <button type="button" data-ir="inicio" aria-current="page">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11 12 4l8 7v9h-5v-6H9v6H4z"/></svg><span>Inicio</span>
+    </button>
+    <button type="button" data-ir="gastos">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6M9 16h3"/></svg><span>Gastos</span>
+    </button>
+    <button type="button" data-ir="lista">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6h11M9 12h11M9 18h11M4 6l1 1 2-2M4 12l1 1 2-2M4 18l1 1 2-2"/></svg><span>Lista</span>
+      <span id="badge-lista" class="badge badge-tab" hidden></span>
+    </button>
+    <button type="button" data-ir="precios">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12V4h8l10 10-8 8z"/><circle cx="7.5" cy="8.5" r="1.5"/></svg><span>Precios</span>
+    </button>
+    <button type="button" data-ir="hogar">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3"/><circle cx="17" cy="9" r="2.5"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6M15 14.5c3 0 6 2 6 5.5"/></svg><span>Hogar</span>
+    </button>
+  </nav>
 
   <!-- Botón de soporte -->
   <button id="btn-soporte" class="fab-soporte" type="button" hidden>
@@ -255,7 +366,15 @@
     <div class="reporte-barra">
       <button type="button" id="btn-cerrar-reporte" class="btn btn-chico btn-claro">← Volver</button>
       <select id="reporte-mes" aria-label="Mes del estado de cuenta"></select>
-      <button type="button" id="btn-imprimir" class="btn btn-chico btn-primario">Imprimir / PDF</button>
+      <select id="reporte-alcance" aria-label="De quién" hidden>
+        <option value="yo">Solo yo</option>
+        <option value="hogar">Todo el hogar</option>
+      </select>
+      <div class="reporte-acciones">
+        <button type="button" id="btn-compartir" class="btn btn-chico btn-claro">Compartir</button>
+        <button type="button" id="btn-csv" class="btn btn-chico btn-claro">CSV</button>
+        <button type="button" id="btn-imprimir" class="btn btn-chico btn-primario">Imprimir / PDF</button>
+      </div>
     </div>
     <article id="hoja" class="hoja" aria-live="polite"></article>
   </div>
@@ -340,6 +459,44 @@
     </div>
   </dialog>
 
+  <!-- Editar un gasto -->
+  <dialog id="modal-editar" class="modal modal-claro">
+    <form id="form-editar" class="ticket-cuerpo" autocomplete="off">
+      <h2>Editar gasto</h2>
+      <p class="nota">Los cambios se sincronizan con tu cuenta.</p>
+      <label>Producto o descripción <input name="descripcion" required maxlength="120" list="lista-productos"></label>
+      <div class="fila">
+        <label>Monto ($) <input name="monto" type="number" inputmode="decimal" min="0.01" step="0.01" required></label>
+        <label>Fecha <input name="fecha" type="date" required></label>
+      </div>
+      <div class="fila">
+        <label>Categoría <select name="categoria" required></select></label>
+        <label>Tienda <input name="tienda" maxlength="60"></label>
+      </div>
+    </form>
+    <div class="modal-acciones">
+      <button type="button" id="btn-cancelar-editar" class="btn btn-claro">Cancelar</button>
+      <button type="submit" form="form-editar" class="btn btn-primario">Guardar cambios</button>
+    </div>
+  </dialog>
+
+  <!-- Escáner de código de barras (cámara) -->
+  <dialog id="modal-codigo" class="modal">
+    <div class="camara camara-codigo">
+      <video id="video-codigo" playsinline autoplay muted></video>
+      <div class="guia-codigo" aria-hidden="true"><span></span></div>
+      <p id="codigo-error" class="camara-error" hidden></p>
+    </div>
+    <p id="codigo-estado" class="codigo-estado">Apunta la cámara al código de barras del producto</p>
+    <form id="form-codigo" class="codigo-manual" autocomplete="off">
+      <input name="codigo" inputmode="numeric" pattern="[0-9]{6,20}" placeholder="O escribe el número del código" aria-label="Número del código de barras">
+      <button type="submit" class="btn btn-chico btn-primario">Buscar</button>
+    </form>
+    <div class="modal-acciones">
+      <button type="button" id="btn-cerrar-codigo" class="btn btn-claro">Cerrar</button>
+    </div>
+  </dialog>
+
   <!-- Visor de foto -->
   <dialog id="modal-foto" class="modal">
     <img id="foto-grande" alt="Ticket">
@@ -356,6 +513,10 @@
   <script src="/js/catalogo.js" defer></script>
   <script src="/js/ticket.js" defer></script>
   <script src="/js/reporte.js" defer></script>
+  <script src="/js/lista.js" defer></script>
+  <script src="/js/precios.js" defer></script>
+  <script src="/js/codigo.js" defer></script>
+  <script src="/js/hogar.js" defer></script>
   <script src="/js/auth.js" defer></script>
   <script src="/js/soporte.js" defer></script>
   <script src="/js/app.js" defer></script>

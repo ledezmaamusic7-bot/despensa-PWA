@@ -19,7 +19,11 @@ PWA instalable para registrar los gastos del súper desde el celular. Funciona *
 ├── auth.js                    ← inicio de sesión (usuario/contraseña y Google)
 ├── camara.js                  ← sensor nativo: cámara (getUserMedia)
 ├── ticket.js                  ← lector de tickets (OCR con Tesseract.js) y desglose por artículo
-├── reporte.js                 ← estado de cuenta mensual (se puede imprimir o guardar en PDF)
+├── reporte.js                 ← estado de cuenta mensual: gráficas, compartir, CSV, imprimir/PDF
+├── lista.js                   ← lista del súper (se palomea sola) y sugerencias
+├── precios.js                 ← historial de precios por producto y tienda
+├── codigo.js                  ← escáner de código de barras (cámara + BarcodeDetector)
+├── hogar.js                   ← despensa compartida (hogar con varias cuentas)
 ├── app.js                     ← interfaz y presupuesto del mes
 ├── admin.html / admin.js      ← panel de administrador (cuentas y bandeja de soporte)
 ├── soporte.js                 ← chat de soporte dentro de la app
@@ -44,7 +48,8 @@ Los archivos están en la raíz; las reglas de `netlify.toml` hacen que `/css/`,
 | Cuentas de usuario | Usuario y contraseña, o **Continuar con Google** |
 | Lectura de tickets | Foto del ticket → OCR → un gasto por artículo |
 | Presupuesto del mes | Tarjeta "Presupuesto de <mes>": cuánto te queda, % usado y cuánto puedes gastar por día |
-| Estado de cuenta | Reporte mensual con resumen, categorías, tiendas y movimientos con saldo |
+| Estado de cuenta | Reporte mensual con resumen, gráficas, categorías, tiendas y movimientos con saldo |
+| Segundo sensor nativo | Código de barras con la cámara (`BarcodeDetector`) y notificaciones del sistema |
 
 ## Cuentas y privacidad
 
@@ -67,6 +72,23 @@ Los archivos están en la raíz; las reglas de `netlify.toml` hacen que `/css/`,
 - Incluye: titular y periodo, **resumen** (presupuesto, total gastado, saldo final, número de compras, promedio por compra y comparación con el mes anterior), **gasto por categoría**, **tiendas donde más gastaste** y la lista de **movimientos** con su saldo, como un estado de cuenta del banco.
 - **Imprimir / PDF** imprime solo la hoja (en el celular se puede elegir "Guardar como PDF").
 - Se arma con los datos del celular, así que también funciona sin internet. No es un comprobante fiscal.
+
+## Novedades de la versión 4
+
+La app ahora tiene una barra de pestañas abajo: **Inicio · Gastos · Lista · Precios · Hogar**.
+
+- **Editar gastos**: en la pestaña Gastos cada gasto tiene **Editar** (producto, monto, fecha, categoría y tienda). El cambio se sincroniza.
+- **Buscar y filtrar**: por texto (producto o tienda), categoría, tienda y rango de fechas; muestra cuántos gastos y cuánto suman.
+- **Exportar a Excel (CSV)**: botón **Exportar CSV** en Gastos (exporta lo filtrado) y **CSV** en el estado de cuenta.
+- **Lista del súper**: agrega lo que necesitas (con cantidad). Al registrar un gasto o un ticket, lo que coincide se **palomea solo**. "Quizá te falte" sugiere lo que compras seguido según cada cuántos días lo compras. Se sincroniza con tu cuenta (`lista/<id>`).
+- **Historial de precios**: por producto (agrupado por código de barras o por nombre): último precio, en qué tienda sale más barato, cuánto subió o bajó y una mini gráfica. El precio se compara por unidad ("Leche (x4)" de $112 = $28 c/u). Al escribir un producto en "Nuevo gasto" aparece su último precio.
+- **Código de barras**: botón junto a "Producto". Abre la cámara y lee el código con la API nativa `BarcodeDetector`; en celulares que no la tienen (iPhone) carga el lector `barcode-detector` (ZXing) desde jsDelivr. Busca el producto en tus gastos y, si no, en **Open Food Facts**. El código se guarda en el gasto para reconocerlo después sin internet. También se puede escribir el número.
+- **Presupuesto por categoría** (opcional): al definir el presupuesto, abre "Presupuesto por categoría" y pon límites (ej. Carnes $800). Se muestran barras en Inicio y una columna en el estado de cuenta.
+- **Alertas de presupuesto**: la campana 🔔 de la tarjeta de presupuesto pide permiso de notificaciones y avisa una vez al llegar al 80 % y otra si te pasas. Se revisa cada vez que se registra o sincroniza un gasto (también los que llegan de otro celular).
+- **Gráficas en el estado de cuenta**: gasto acumulado día por día contra la línea del presupuesto, y los últimos 6 meses. Al pasar el dedo o el cursor se ve el detalle.
+- **Compartir el estado de cuenta**: usa la hoja de compartir del celular (Web Share API) con un resumen y el CSV adjunto; en computadora abre WhatsApp Web.
+- **Modo oscuro**: botón junto a "Instalar app": automático (como el celular) → claro → oscuro. El estado de cuenta se queda en blanco porque es una hoja para imprimir.
+- **Despensa compartida (Hogar)**: crea un hogar y comparte el código de 6 letras; cada miembro sigue registrando en su cuenta y en la pestaña Hogar ven el presupuesto de la casa, cuánto lleva cada quien, los últimos gastos de todos y el estado de cuenta del hogar. Máximo 8 miembros. API: `/api/hogar` (en Netlify Blobs: `hogar/<id>`, `hogar-codigo/<código>`, `hogar-de/<usuario>`).
 
 ## Catálogo de productos
 

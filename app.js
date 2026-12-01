@@ -5,7 +5,7 @@
   'use strict';
 
   const $ = (sel) => document.querySelector(sel);
-  const APP_VERSION = 'v3.0.3'; // igual que VERSION en sw.js
+  const APP_VERSION = 'v4.0.0'; // igual que VERSION en sw.js
   const dinero = new Intl.NumberFormat('es-MX', { style: 'currency', currency: 'MXN' });
   const fechaCorta = new Intl.DateTimeFormat('es-MX', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
 
@@ -85,8 +85,30 @@
     btnAgregarArticulo: $('#btn-agregar-articulo'),
     btnGuardarTicket: $('#btn-guardar-ticket'),
     btnSoloTotal: $('#btn-solo-total'),
-    btnCancelarTicket: $('#btn-cancelar-ticket')
+    btnCancelarTicket: $('#btn-cancelar-ticket'),
+    // Nuevas secciones
+    tabs: document.querySelectorAll('.tabs [data-ir]'),
+    vistas: document.querySelectorAll('.vista[data-vista]'),
+    btnTema: $('#btn-tema'),
+    btnAlertas: $('#btn-alertas'),
+    presCategorias: $('#pres-categorias'),
+    presCatForm: $('#pres-cat-form'),
+    presCatCampos: $('#pres-cat-campos'),
+    buscar: $('#buscar'),
+    filtroCategoria: $('#filtro-categoria'),
+    filtroTienda: $('#filtro-tienda'),
+    filtroDesde: $('#filtro-desde'),
+    filtroHasta: $('#filtro-hasta'),
+    filtroResumen: $('#filtro-resumen'),
+    btnLimpiarFiltros: $('#btn-limpiar-filtros'),
+    btnExportar: $('#btn-exportar'),
+    modalEditar: $('#modal-editar'),
+    formEditar: $('#form-editar'),
+    btnCancelarEditar: $('#btn-cancelar-editar'),
+    btnCodigo: $('#btn-codigo'),
+    pistaPrecio: $('#pista-precio')
   };
+  const CATEGORIAS = [...el.form.categoria.options].map((o) => o.value);
 
   let sesionActual = null; // { token, usuario: { id, nombre, usuario, email, foto, proveedor } }
 
@@ -131,7 +153,8 @@
 
   // Gastos + presupuestos que aún no suben a la nube
   async function contarPendientes() {
-    return (await DespensaDB.pendientes()).length + (await DespensaDB.presupuestosPendientes()).length;
+    return (await DespensaDB.pendientes()).length + (await DespensaDB.presupuestosPendientes()).length +
+      (await DespensaDB.listaPendientes()).length;
   }
 
   async function actualizarPendientes() {
@@ -188,7 +211,7 @@
     el.numGastos.textContent = gastos.length === 1 ? '1 gasto' : `${gastos.length} gastos`;
 
     // Presupuesto del mes
-    await renderPresupuesto(mes, totalMes);
+    await renderPresupuesto(mes, totalMes, gastos.filter((g) => (g.fecha || '').startsWith(mes)));
 
     // Por categoría (solo este mes)
     const porCat = {};
@@ -212,12 +235,225 @@
       return fila;
     }));
 
-    // Lista
-    el.listaVacia.hidden = gastos.length > 0;
-    const tickets = await DespensaDB.tickets();
-    el.lista.replaceChildren(...gastos.map((g) => crearItem(g, tickets)));
+    // Pestaña Gastos (con búsqueda y filtros)
+    gastosCache = gastos;
+    ticketsCache = await DespensaDB.tickets();
+    llenarFiltros(gastos);
+    renderGastos();
+
+    // Otras secciones que dependen de los gastos
+    DespensaLista.render(gastos);
+    DespensaPrecios.render(gastos);
+    revisarAlertas(mes, totalMes);
 
     actualizarPendientes();
+  }
+
+  /* ================= Pestañas ================= */
+
+  function irA(vista) {
+    if (![...el.vistas].some((v) => v.dataset.vista === vista)) vista = 'inicio';
+    el.vistas.forEach((v) => { v.hidden = v.dataset.vista !== vista; });
+    el.tabs.forEach((b) => {
+      if (b.dataset.ir === vista) b.setAttribute('aria-current', 'page');
+      else b.removeAttribute('aria-current');
+    });
+    sessionStorage.setItem('pestana', vista);
+    window.scrollTo(0, 0);
+    if (vista === 'hogar') DespensaHogar.actualizar();
+  }
+  el.tabs.forEach((b) => b.addEventListener('click', () => irA(b.dataset.ir)));
+
+  /* ================= Gastos: búsqueda, filtros y exportar ================= */
+
+  let gastosCache = [];
+  let ticketsCache = new Map();
+  const sinAcentos = (t) => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+
+  function llenarFiltros(gastos) {
+    const llenar = (select, valores) => {
+      const actual = select.value;
+      const primera = select.options[0];
+      select.replaceChildren(primera, ...valores.map((v) => new Option(v, v)));
+      select.value = valores.includes(actual) ? actual : '';
+    };
+    llenar(el.filtroCategoria, CATEGORIAS.filter((c) => gastos.some((g) => g.categoria === c)));
+    llenar(el.filtroTienda, [...new Set(gastos.map((g) => (g.tienda || '').trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'es')));
+  }
+
+  function gastosFiltrados() {
+    const q = sinAcentos(el.buscar.value).trim();
+    const cat = el.filtroCategoria.value;
+    const tienda = el.filtroTienda.value;
+    const desde = el.filtroDesde.value;
+    const hasta = el.filtroHasta.value;
+    return gastosCache.filter((g) =>
+      (!q || sinAcentos(g.descripcion + ' ' + (g.tienda || '')).includes(q)) &&
+      (!cat || g.categoria === cat) &&
+      (!tienda || (g.tienda || '').trim() === tienda) &&
+      (!desde || (g.fecha || '') >= desde) &&
+      (!hasta || (g.fecha || '') <= hasta));
+  }
+
+  function renderGastos() {
+    const lista = gastosFiltrados();
+    const filtrando = Boolean(el.buscar.value.trim() || el.filtroCategoria.value || el.filtroTienda.value || el.filtroDesde.value || el.filtroHasta.value);
+    el.btnLimpiarFiltros.hidden = !filtrando;
+    const suma = lista.reduce((s, g) => s + Number(g.monto || 0), 0);
+    el.filtroResumen.textContent = `${lista.length} ${lista.length === 1 ? 'gasto' : 'gastos'} · ${dinero.format(suma)}`;
+    el.listaVacia.hidden = lista.length > 0;
+    el.listaVacia.textContent = filtrando && gastosCache.length
+      ? 'Ningún gasto coincide con la búsqueda.'
+      : 'Aún no hay gastos. Registra uno en Inicio, lee un ticket o toca "Cargar mis datos" si ya tenías gastos en tu cuenta.';
+    // Para no saturar el celular, se muestran los primeros 300
+    el.lista.replaceChildren(...lista.slice(0, 300).map((g) => crearItem(g, ticketsCache)));
+  }
+
+  [el.buscar, el.filtroCategoria, el.filtroTienda, el.filtroDesde, el.filtroHasta].forEach((c) =>
+    c.addEventListener(c.tagName === 'SELECT' || c.type === 'date' ? 'change' : 'input', renderGastos));
+  el.btnLimpiarFiltros.addEventListener('click', () => {
+    el.buscar.value = el.filtroCategoria.value = el.filtroTienda.value = el.filtroDesde.value = el.filtroHasta.value = '';
+    renderGastos();
+  });
+  el.btnExportar.addEventListener('click', () => {
+    const lista = gastosFiltrados();
+    if (!lista.length) { avisar('No hay gastos para exportar.'); return; }
+    DespensaReporte.descargarCSV(lista, `ticketeomex-gastos-${hoyISO()}.csv`);
+    avisar(`Se exportaron ${lista.length} gasto(s). Ábrelo con Excel o Google Sheets.`);
+  });
+
+  /* ================= Editar un gasto ================= */
+
+  let gastoEditando = null;
+  el.formEditar.categoria.replaceChildren(...CATEGORIAS.map((c) => new Option(c, c)));
+
+  function abrirEdicion(g) {
+    gastoEditando = g;
+    const f = el.formEditar;
+    f.descripcion.value = g.descripcion || '';
+    f.monto.value = Number(g.monto || 0).toFixed(2);
+    f.fecha.value = g.fecha || hoyISO();
+    f.categoria.value = CATEGORIAS.includes(g.categoria) ? g.categoria : 'Otros';
+    f.tienda.value = g.tienda || '';
+    el.modalEditar.showModal();
+  }
+
+  el.formEditar.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    if (!gastoEditando) return;
+    const f = el.formEditar;
+    const monto = Math.round(parseFloat(f.monto.value) * 100) / 100;
+    if (!(monto > 0) || !f.descripcion.value.trim()) { avisar('Revisa el producto y el monto.'); return; }
+    const actual = (await DespensaDB.obtener(gastoEditando.id)) || gastoEditando;
+    await DespensaDB.guardar({
+      ...actual,
+      descripcion: f.descripcion.value.trim().slice(0, 120),
+      monto,
+      fecha: f.fecha.value || actual.fecha,
+      categoria: f.categoria.value,
+      tienda: f.tienda.value.trim().slice(0, 60),
+      actualizado: Date.now(),
+      pendiente: true
+    });
+    gastoEditando = null;
+    el.modalEditar.close();
+    await render();
+    avisar('Gasto actualizado.');
+    avisarPestanas();
+    programarSync();
+  });
+  el.btnCancelarEditar.addEventListener('click', () => { gastoEditando = null; el.modalEditar.close(); });
+
+  /* ================= Modo oscuro ================= */
+
+  const TEMAS = ['auto', 'claro', 'oscuro'];
+  const NOMBRE_TEMA = { auto: 'automático (como el celular)', claro: 'claro', oscuro: 'oscuro' };
+  const consultaOscuro = window.matchMedia('(prefers-color-scheme: dark)');
+
+  function aplicarTema() {
+    const tema = localStorage.getItem('tema') || 'auto';
+    const oscuro = tema === 'oscuro' || (tema === 'auto' && consultaOscuro.matches);
+    document.documentElement.dataset.tema = oscuro ? 'oscuro' : 'claro';
+    el.btnTema.dataset.modo = tema;
+    el.btnTema.setAttribute('aria-label', 'Tema: ' + NOMBRE_TEMA[tema]);
+    el.btnTema.title = 'Tema: ' + NOMBRE_TEMA[tema];
+    const meta = document.querySelector('meta[name="theme-color"]');
+    if (meta) meta.content = oscuro ? '#060D1A' : '#0B1B33';
+  }
+  el.btnTema.addEventListener('click', () => {
+    const actual = localStorage.getItem('tema') || 'auto';
+    const siguiente = TEMAS[(TEMAS.indexOf(actual) + 1) % TEMAS.length];
+    localStorage.setItem('tema', siguiente);
+    aplicarTema();
+    avisar('Tema ' + NOMBRE_TEMA[siguiente]);
+  });
+  consultaOscuro.addEventListener('change', aplicarTema);
+  aplicarTema();
+
+  /* ================= Alertas de presupuesto (notificaciones) ================= */
+
+  const puedeNotificar = 'Notification' in window && 'serviceWorker' in navigator;
+
+  function estadoAlertas() {
+    if (!puedeNotificar) return 'no';
+    if (Notification.permission === 'denied') return 'bloqueadas';
+    return Notification.permission === 'granted' && localStorage.getItem('alertas') === 'si' ? 'activas' : 'apagadas';
+  }
+
+  function pintarBotonAlertas() {
+    const estado = estadoAlertas();
+    el.btnAlertas.hidden = estado === 'no';
+    el.btnAlertas.textContent = estado === 'activas' ? '🔔' : '🔕';
+    el.btnAlertas.title = estado === 'activas' ? 'Alertas de presupuesto activas (toca para apagarlas)' : 'Activar alertas de presupuesto';
+    el.btnAlertas.setAttribute('aria-label', el.btnAlertas.title);
+    el.btnAlertas.classList.toggle('activo', estado === 'activas');
+  }
+
+  el.btnAlertas.addEventListener('click', async () => {
+    const estado = estadoAlertas();
+    if (estado === 'bloqueadas') {
+      avisar('Las notificaciones están bloqueadas. Actívalas en la configuración del navegador para esta página.', 5000);
+      return;
+    }
+    if (estado === 'activas') {
+      localStorage.setItem('alertas', 'no');
+      pintarBotonAlertas();
+      avisar('Alertas de presupuesto desactivadas.');
+      return;
+    }
+    const permiso = await Notification.requestPermission();
+    localStorage.setItem('alertas', permiso === 'granted' ? 'si' : 'no');
+    pintarBotonAlertas();
+    if (permiso === 'granted') {
+      avisar('Te avisaremos al llegar al 80 % y si te pasas del presupuesto.');
+      const mes = hoyISO().slice(0, 7);
+      localStorage.removeItem(`alerta-${sesionActual.usuario.id}-${mes}`);
+      revisarAlertas(mes, gastosCache.filter((g) => (g.fecha || '').startsWith(mes)).reduce((s, g) => s + Number(g.monto || 0), 0));
+    }
+  });
+
+  // Se avisa una sola vez por nivel (80 % y 100 %) en cada mes.
+  async function revisarAlertas(mes, gastado) {
+    pintarBotonAlertas();
+    if (estadoAlertas() !== 'activas' || !sesionActual) return;
+    const p = await DespensaDB.obtenerPresupuesto(mes);
+    if (!p || !(p.monto > 0)) return;
+    const pct = (gastado / p.monto) * 100;
+    const nivel = pct > 100 ? 100 : pct >= 80 ? 80 : 0;
+    const clave = `alerta-${sesionActual.usuario.id}-${mes}`;
+    const avisado = Number(localStorage.getItem(clave) || 0);
+    if (nivel === 0) { if (avisado) localStorage.removeItem(clave); return; }
+    if (nivel <= avisado) return;
+    localStorage.setItem(clave, String(nivel));
+    const cuerpo = nivel === 100
+      ? `Te pasaste por ${dinero.format(gastado - p.monto)} de tu presupuesto de ${nombreMes(mes)} (${dinero.format(p.monto)}).`
+      : `Ya usaste el ${Math.round(pct)} % de tu presupuesto de ${nombreMes(mes)}. Te quedan ${dinero.format(p.monto - gastado)}.`;
+    try {
+      const reg = await navigator.serviceWorker.ready;
+      await reg.showNotification(nivel === 100 ? 'Te pasaste del presupuesto' : 'Vas en el 80 % del presupuesto', {
+        body: cuerpo, icon: '/icons/icon-192.png', badge: '/icons/icon-192.png', tag: 'presupuesto-' + mes, data: { url: '/' }
+      });
+    } catch (e) { avisar(cuerpo, 5000); }
   }
 
   /* ================= Presupuesto del mes ================= */
@@ -228,7 +464,65 @@
   };
   let editandoPresupuesto = false;
 
-  async function renderPresupuesto(mes, gastado) {
+  // Campos del presupuesto por categoría (uno por categoría)
+  el.presCatCampos.replaceChildren(...CATEGORIAS.map((cat) => {
+    const label = document.createElement('label');
+    label.className = 'pres-cat-campo';
+    const nombre = document.createElement('span');
+    nombre.textContent = `${ICONOS[cat] || '🛒'} ${cat}`;
+    const input = document.createElement('input');
+    input.type = 'number';
+    input.inputMode = 'decimal';
+    input.min = '0';
+    input.step = '0.01';
+    input.placeholder = 'Sin límite';
+    input.dataset.cat = cat;
+    label.append(nombre, input);
+    return label;
+  }));
+
+  function llenarCamposCategorias(categorias) {
+    el.presCatCampos.querySelectorAll('input').forEach((i) => { i.value = categorias && categorias[i.dataset.cat] ? categorias[i.dataset.cat] : ''; });
+    el.presCatForm.open = Boolean(categorias && Object.keys(categorias).length);
+  }
+
+  function leerCamposCategorias() {
+    const salida = {};
+    el.presCatCampos.querySelectorAll('input').forEach((i) => {
+      const v = Math.round(Number(i.value) * 100) / 100;
+      if (v > 0) salida[i.dataset.cat] = v;
+    });
+    return salida;
+  }
+
+  function renderCategoriasPresupuesto(categorias, gastosMes) {
+    const lista = Object.entries(categorias || {});
+    el.presCategorias.hidden = !lista.length;
+    if (!lista.length) return;
+    const titulo = document.createElement('p');
+    titulo.className = 'pres-cat-titulo';
+    titulo.textContent = 'Por categoría';
+    el.presCategorias.replaceChildren(titulo, ...lista.map(([cat, limite]) => {
+      const gastado = gastosMes.filter((g) => g.categoria === cat).reduce((s, g) => s + Number(g.monto || 0), 0);
+      const pct = (gastado / limite) * 100;
+      const fila = document.createElement('div');
+      fila.className = 'pres-cat' + (pct > 100 ? ' excedido' : pct >= 80 ? ' alerta' : '');
+      const nombre = document.createElement('span');
+      nombre.textContent = `${ICONOS[cat] || '🛒'} ${cat}`;
+      const cifras = document.createElement('span');
+      cifras.className = 'pres-cat-cifras';
+      cifras.textContent = `${dinero.format(gastado)} de ${dinero.format(limite)}`;
+      const barra = document.createElement('div');
+      barra.className = 'barra';
+      const relleno = document.createElement('span');
+      relleno.style.width = Math.min(pct, 100).toFixed(1) + '%';
+      barra.append(relleno);
+      fila.append(nombre, cifras, barra);
+      return fila;
+    }));
+  }
+
+  async function renderPresupuesto(mes, gastado, gastosMes = []) {
     el.mesActual.textContent = nombreMes(mes);
     const p = await DespensaDB.obtenerPresupuesto(mes);
     const tiene = Boolean(p && p.monto > 0);
@@ -244,10 +538,15 @@
       if (!editandoPresupuesto && !el.formPres.monto.value) {
         const anteriores = [...(await DespensaDB.presupuestos()).values()]
           .filter((x) => x.mes < mes && x.monto > 0).sort((a, b) => b.mes.localeCompare(a.mes));
-        if (anteriores[0]) el.formPres.monto.value = anteriores[0].monto;
+        if (anteriores[0]) {
+          el.formPres.monto.value = anteriores[0].monto;
+          llenarCamposCategorias(anteriores[0].categorias);
+        }
       }
+      el.presCategorias.hidden = true;
       return;
     }
+    renderCategoriasPresupuesto(p.categorias, gastosMes);
 
     const restante = p.monto - gastado;
     const pct = (gastado / p.monto) * 100;
@@ -282,6 +581,7 @@
     const p = await DespensaDB.obtenerPresupuesto(hoyISO().slice(0, 7));
     editandoPresupuesto = true;
     el.formPres.monto.value = p ? p.monto : '';
+    llenarCamposCategorias(p && p.categorias);
     await render();
     el.formPres.monto.focus();
     el.formPres.monto.select();
@@ -300,7 +600,13 @@
       return;
     }
     const mes = hoyISO().slice(0, 7);
-    await DespensaDB.guardarPresupuestos([{ mes, monto, actualizado: Date.now(), pendiente: true }]);
+    const categorias = leerCamposCategorias();
+    const sumaCategorias = Object.values(categorias).reduce((s, v) => s + v, 0);
+    if (sumaCategorias > monto) {
+      avisar(`Los presupuestos por categoría suman ${dinero.format(sumaCategorias)}, más que el total (${dinero.format(monto)}).`, 5000);
+      return;
+    }
+    await DespensaDB.guardarPresupuestos([{ mes, monto, categorias, actualizado: Date.now(), pendiente: true }]);
     editandoPresupuesto = false;
     el.formPres.monto.value = '';
     await render();
@@ -368,7 +674,15 @@
       soporte.textContent = 'Agregado por soporte';
       der.append(soporte);
     }
-    der.append(borrar);
+    const editar = document.createElement('button');
+    editar.type = 'button';
+    editar.className = 'btn-editar';
+    editar.textContent = 'Editar';
+    editar.addEventListener('click', () => abrirEdicion(g));
+    const acciones = document.createElement('div');
+    acciones.className = 'acciones-gasto';
+    acciones.append(editar, borrar);
+    der.append(acciones);
 
     li.append(visual, info, der);
     return li;
@@ -389,19 +703,23 @@
       categoria: datos.get('categoria'),
       tienda: (datos.get('tienda') || '').trim(),
       fecha: datos.get('fecha'),
+      codigo: datos.get('codigo') || null,
       foto: fotoActual,
       actualizado: Date.now(),
       pendiente: true
     };
 
     await DespensaDB.guardar(gasto);
+    const palomeados = await DespensaLista.palomear([gasto]);
     vibrar(40);
     el.form.reset();
     el.form.fecha.value = hoyISO();
     quitarFoto();
     await render();
     avisarPestanas();
-    avisar(navigator.onLine ? 'Gasto guardado.' : 'Gasto guardado sin conexión. Se sincronizará después.');
+    el.pistaPrecio.hidden = true;
+    avisar((navigator.onLine ? 'Gasto guardado.' : 'Gasto guardado sin conexión. Se sincronizará después.') +
+      (palomeados ? ' Se palomeó en tu lista del súper.' : ''));
     programarSync();
   });
 
@@ -480,6 +798,27 @@
     }
   });
 
+  /* ================= Código de barras → formulario ================= */
+
+  // info = { codigo, nombre, categoria?, monto?, tienda?, origen: 'mis-gastos' | 'internet' | null }
+  function llenarDesdeCodigo(info) {
+    irA('inicio');
+    el.form.codigo.value = info.codigo;
+    if (info.nombre) el.form.descripcion.value = info.nombre;
+    if (info.categoria && CATEGORIAS.includes(info.categoria)) { el.form.categoria.value = info.categoria; categoriaManual = true; }
+    else if (info.nombre) { const cat = DespensaCatalogo.categoria(info.nombre); if (cat) el.form.categoria.value = cat; }
+    if (info.tienda && !el.form.tienda.value) el.form.tienda.value = info.tienda;
+    const pista = DespensaPrecios.pista(el.form.descripcion.value);
+    el.pistaPrecio.hidden = !pista;
+    el.pistaPrecio.textContent = pista || '';
+    if (info.monto && !el.form.monto.value) el.form.monto.value = Number(info.monto).toFixed(2);
+    el.form.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    (info.nombre ? el.form.monto : el.form.descripcion).focus();
+    avisar(info.origen === 'mis-gastos' ? 'Producto que ya habías comprado. Revisa el precio.'
+      : info.origen === 'internet' ? 'Producto encontrado. Escribe el precio.'
+      : 'Código leído. No se encontró el producto: escribe el nombre y se recordará.', 4000);
+  }
+
   /* ================= Catálogo: autocompletar y categoría automática ================= */
 
   let categoriaManual = false; // si el usuario eligió la categoría a mano, no se la cambiamos
@@ -491,12 +830,16 @@
   }
 
   el.form.descripcion.addEventListener('input', () => {
+    const pista = DespensaPrecios.pista(el.form.descripcion.value);
+    el.pistaPrecio.hidden = !pista;
+    el.pistaPrecio.textContent = pista || '';
     if (categoriaManual) return;
     const cat = DespensaCatalogo.categoria(el.form.descripcion.value);
     if (cat) el.form.categoria.value = cat;
   });
   el.form.categoria.addEventListener('change', () => { categoriaManual = true; });
-  el.form.addEventListener('reset', () => { categoriaManual = false; });
+  // (los campos ocultos no se limpian solos con reset)
+  el.form.addEventListener('reset', () => { categoriaManual = false; el.pistaPrecio.hidden = true; el.form.codigo.value = ''; });
 
   /* ================= Cámara (sensor nativo) ================= */
 
@@ -568,7 +911,6 @@
 
   /* ================= Leer ticket (OCR) y desglosar artículos ================= */
 
-  const CATEGORIAS = ['Abarrotes', 'Frutas y verduras', 'Carnes', 'Lácteos', 'Bebidas', 'Limpieza', 'Higiene', 'Otros'];
   let leyendo = false;
 
   function progresoOCR(etapa, p) {
@@ -782,6 +1124,7 @@
       pendiente: true
     }));
     await DespensaDB.guardarVarios(gastos);
+    const palomeados = await DespensaLista.palomear(gastos);
 
     el.modalTicket.close();
     vibrar([30, 40, 30]);
@@ -792,7 +1135,8 @@
     await render();
     avisarPestanas();
     const enOtroMes = fecha.slice(0, 7) !== hoyISO().slice(0, 7) ? ` en ${mesLargo(fecha)}` : '';
-    avisar((gastos.length === 1 ? 'Se guardó 1 gasto del ticket' : `Se guardaron ${gastos.length} artículos del ticket`) + enOtroMes + '.', enOtroMes ? 5000 : undefined);
+    avisar((gastos.length === 1 ? 'Se guardó 1 gasto del ticket' : `Se guardaron ${gastos.length} artículos del ticket`) + enOtroMes + '.' +
+      (palomeados ? ` ${palomeados} de tu lista quedaron palomeados.` : ''), enOtroMes || palomeados ? 5000 : undefined);
     programarSync();
   }
 
@@ -906,8 +1250,19 @@
         })
       });
 
+      // Módulos: lista del súper, precios, código de barras y hogar
+      const ctx = {
+        avisar, render, programarSync, avisarPestanas, actualizarPendientes, hoyISO, dinero, nuevoId, irA, vibrar,
+        iconos: ICONOS, categorias: CATEGORIAS, sesion: () => sesionActual
+      };
+      DespensaLista.iniciar(ctx);
+      DespensaPrecios.iniciar(ctx);
+      DespensaCodigo.iniciar({ ...ctx, alEncontrar: llenarDesdeCodigo });
+      DespensaHogar.iniciar(ctx);
+
       el.form.fecha.value = hoyISO();
       mostrarUltimaSync();
+      irA(sessionStorage.getItem('pestana') || 'inicio');
       await render();
       if (navigator.onLine) sincronizarAhora({ silencioso: true });
 
@@ -918,9 +1273,10 @@
         }
       }, 60000);
 
-      // Accesos directos del manifest: /?accion=nuevo y /?accion=reporte
+      // Accesos directos del manifest: /?accion=nuevo, reporte y lista
       const accion = new URLSearchParams(location.search).get('accion');
-      if (accion === 'nuevo') el.form.descripcion.focus();
+      if (accion === 'nuevo') { irA('inicio'); el.form.descripcion.focus(); }
+      if (accion === 'lista') irA('lista');
       if (accion === 'reporte') DespensaReporte.abrir(hoyISO().slice(0, 7));
     }
   });

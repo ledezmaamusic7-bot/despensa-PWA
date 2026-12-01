@@ -42,14 +42,20 @@
 
   // Busca la clave más específica (la más larga) que aparezca al inicio de una palabra.
   // "AGUACATE HASS" → gana AGUACATE (Frutas y verduras) sobre AGUA (Bebidas).
+  // Gana la palabra clave que aparece primero en el nombre (el producto suele ir al inicio:
+  // "Atún en agua" es abarrote, no bebida); si empatan, la más larga.
   function categoria(nombre) {
     const n = normalizar(nombre);
     let mejor = null;
+    let posicion = Infinity;
     let largo = 0;
     for (const p of productos) {
       for (const clave of p.clavesNorm) {
-        if (clave.length > largo && n.includes(' ' + clave)) {
+        const i = n.indexOf(' ' + clave);
+        if (i === -1) continue;
+        if (i < posicion || (i === posicion && clave.length > largo)) {
           mejor = p.categoria;
+          posicion = i;
           largo = clave.length;
         }
       }

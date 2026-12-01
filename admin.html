@@ -12,6 +12,13 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap">
   <link rel="stylesheet" href="/css/styles.css">
+  <script>
+    // Tema (claro / oscuro / automático) antes de dibujar la página, para que no parpadee
+    try {
+      var t = localStorage.getItem('tema') || 'auto';
+      if (t === 'oscuro' || (t === 'auto' && matchMedia('(prefers-color-scheme: dark)').matches)) document.documentElement.dataset.tema = 'oscuro';
+    } catch (e) {}
+  </script>
 </head>
 <body>
   <div id="barra-estado" class="barra-estado" role="status" aria-live="polite">
