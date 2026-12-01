@@ -5,7 +5,7 @@
   'use strict';
 
   const $ = (sel) => document.querySelector(sel);
-  const APP_VERSION = 'v3.0.1'; // igual que VERSION en sw.js
+  const APP_VERSION = 'v3.0.2'; // igual que VERSION en sw.js
   const dinero = new Intl.NumberFormat('es-MX', { style: 'currency', currency: 'MXN' });
   const fechaCorta = new Intl.DateTimeFormat('es-MX', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
 
@@ -75,6 +75,9 @@
     ticketSuma: $('#ticket-suma'),
     ticketTotal: $('#ticket-total'),
     ticketAviso: $('#ticket-aviso'),
+    ticketAvisoFecha: $('#ticket-aviso-fecha'),
+    ticketAvisoFechaTexto: $('#ticket-aviso-fecha-texto'),
+    btnFechaHoy: $('#btn-fecha-hoy'),
     ticketTexto: $('#ticket-texto'),
     btnAgregarArticulo: $('#btn-agregar-articulo'),
     btnGuardarTicket: $('#btn-guardar-ticket'),
@@ -689,10 +692,32 @@
     }
   }
 
+  // Los gastos cuentan en el mes de su fecha: si el ticket es de otro mes, se avisa antes de guardar
+  const mesLargo = (iso) => {
+    const [a, m, d] = iso.split('-').map(Number);
+    return new Date(Date.UTC(a, m - 1, d || 1)).toLocaleDateString('es-MX', { month: 'long', year: 'numeric', timeZone: 'UTC' });
+  };
+  function revisarFechaTicket() {
+    const fecha = el.ticketFecha.value;
+    const otroMes = Boolean(fecha) && fecha.slice(0, 7) !== hoyISO().slice(0, 7);
+    el.ticketAvisoFecha.hidden = !otroMes;
+    if (otroMes) {
+      el.ticketAvisoFechaTexto.textContent = fecha > hoyISO()
+        ? `La fecha leída (${fechaCorta.format(new Date(fecha))}) es futura. Revisa que sea correcta.`
+        : `La fecha del ticket es ${fechaCorta.format(new Date(fecha))}: estos gastos se sumarán a ${mesLargo(fecha)}, no al presupuesto de este mes.`;
+    }
+  }
+  el.ticketFecha.addEventListener('input', revisarFechaTicket);
+  el.btnFechaHoy.addEventListener('click', () => {
+    el.ticketFecha.value = hoyISO();
+    revisarFechaTicket();
+  });
+
   function abrirRevision(r) {
     ticketLeido = r;
     el.ticketTienda.value = r.tienda || el.form.tienda.value || '';
     el.ticketFecha.value = r.fecha || el.form.fecha.value || hoyISO();
+    revisarFechaTicket();
     el.ticketTotal.textContent = r.total !== null ? dinero.format(r.total) : 'No se leyó';
     el.ticketTexto.textContent = r.texto.trim();
     r.articulos.forEach((a) => { a.categoria = DespensaCatalogo.categoria(a.nombre) || a.categoria; });
@@ -743,7 +768,8 @@
     ticketLeido = null;
     await render();
     avisarPestanas();
-    avisar(gastos.length === 1 ? 'Se guardó 1 gasto del ticket.' : `Se guardaron ${gastos.length} artículos del ticket.`);
+    const enOtroMes = fecha.slice(0, 7) !== hoyISO().slice(0, 7) ? ` en ${mesLargo(fecha)}` : '';
+    avisar((gastos.length === 1 ? 'Se guardó 1 gasto del ticket' : `Se guardaron ${gastos.length} artículos del ticket`) + enOtroMes + '.', enOtroMes ? 5000 : undefined);
     programarSync();
   }
 

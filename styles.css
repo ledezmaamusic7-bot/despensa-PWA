@@ -506,3 +506,7 @@ input:focus, select:focus, textarea:focus { outline: 3px solid rgba(59, 130, 246
 .viendo-reporte .fab-soporte { display: none !important; }
 .tabla-rep td:first-child { white-space: nowrap; }
 .tabla-rep td:nth-child(2) { min-width: 110px; }
+
+/* Aviso cuando el ticket es de otro mes */
+.aviso-fecha { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: 4px 0 12px; background: var(--ambar-suave); color: var(--ambar); border-color: #F6D49A; }
+.aviso-fecha span { flex: 1; min-width: 180px; }
